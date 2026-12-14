@@ -29,7 +29,7 @@ import json
 import os
 import time
 from datetime import datetime, timezone
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from backtest_43 import make_market_config
 from binance_client import BinancePublicClient, check_data_freeze
@@ -147,15 +147,16 @@ def write_dashboard_md(state: Dict) -> None:
         lines.append("| - | 暂无持仓（等待日线收盘突破信号） | - | - | - | - | - | - | - |")
 
     lines.append("\n## 最接近 20 日高点突破观察榜\n")
-    lines.append("| 市场 | 标的 | 现价 | ATR% | 20日高点 | 距高点 | 信号 |")
-    lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | :---: |")
+    lines.append("| 市场 | 标的 | 现价 | ATR% | 20日高点 | 距高点 | 下次财报 | 信号 |")
+    lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | :---: | :---: |")
     for m_key in ("crypto", "us", "hk"):
         rows = sorted(state["sleeves"][m_key].get("scan", []), key=lambda r: abs(r["vs_hi_pct"]))[:5]
         for r in rows:
             tag = f"{r['symbol']} ({r['label']})" if r["label"] != r["symbol"] else r["symbol"]
+            ern = r.get("earnings_tag", "-")
             lines.append(
                 f"| {m_key.upper()} | `{tag}` | {r['price']:.4f} | {r['atr_pct']:.2f}% | "
-                f"{r['hi_20']:.4f} | {r['vs_hi_pct']:+.2f}% | {r['signal']} |"
+                f"{r['hi_20']:.4f} | {r['vs_hi_pct']:+.2f}% | {ern} | {r['signal']} |"
             )
 
     if state.get("recent_reviews"):
@@ -391,6 +392,20 @@ LEADER_BY_MARKET = {
     "us": "SPY",
     "hk": "2800.HK",
 }
+EARNINGS_BLACKOUT_DAYS = 3  # Block new equity entries <= 3 days before earnings
+
+
+def days_until_date(date_str: str, now_ms: int) -> Optional[int]:
+    if not date_str:
+        return None
+    try:
+        target = datetime.strptime(date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        today = datetime.fromtimestamp(now_ms / 1000.0, tz=timezone.utc).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        return (target - today).days
+    except Exception:
+        return None
 
 
 def compute_leader_regime(market: str, live_map: Dict[str, Tuple[List[Dict], float]], ema_period: int = 50) -> Dict:
@@ -593,13 +608,39 @@ def process_sleeve(
         ):
             sleeve["halted_today"] = True
 
-        # 3. Evaluate entry signal on latest closed bar + #43b2 Leader EMA50 Regime gate
+        # 3. Evaluate entry signal on latest closed bar + #43b2 Leader EMA50 Regime + Earnings Blackout gate
         idx = len(closed_candles) - 1
         raw_sig = evaluate_entry_signal(closed_candles, idx, atrs, emas, cfg)
         sig = raw_sig
         sig_label = "-"
+
+        # Check upcoming earnings for US/HK stocks
+        earnings_map = state.get("earnings_dates", {})
+        ern_date = earnings_map.get(sym)
+        ern_days = days_until_date(ern_date, now_ms) if ern_date else None
+        in_earnings_blackout = ern_days is not None and 0 <= ern_days <= EARNINGS_BLACKOUT_DAYS
+        if ern_date is not None and ern_days is not None and ern_days >= 0:
+            ern_tag = f"⚠️{ern_date}(剩{ern_days}天)" if in_earnings_blackout else f"{ern_date}({ern_days}天)"
+        else:
+            ern_tag = "-"
+
+        # Warn once via Telegram if an existing open equity position enters the <=3d earnings window
+        if sym in sleeve["positions"] and in_earnings_blackout:
+            pos = sleeve["positions"][sym]
+            if pos.get("earnings_warned_date") != ern_date:
+                pos["earnings_warned_date"] = ern_date
+                warn_msg = (
+                    f"{sym} ({market.upper()}) 距离财报日 {ern_date} 仅剩 {ern_days} 天！\n"
+                    f"当前持仓 {pos['side']} 浮盈 ${pos.get('unrealized_pnl', 0.0):+.2f}，注意隔夜跳空风险。"
+                )
+                log_line(f"[EARNINGS WARN] {warn_msg}")
+                send_notification(f"[Paper #6 财报跳空预警] {sym} 剩{ern_days}天", warn_msg)
+
         if raw_sig is not None:
-            if leader_regime is None:
+            if in_earnings_blackout:
+                sig = None
+                sig_label = f"{raw_sig['side']}(财报避雷:{ern_days}d)"
+            elif leader_regime is None:
                 sig = None
                 sig_label = f"{raw_sig['side']}(无大盘)"
             elif raw_sig["side"] == "LONG" and leader_regime != "BULL":
@@ -625,6 +666,7 @@ def process_sleeve(
                 "lo_20": lo_20,
                 "vs_hi_pct": round((live_price / hi_20 - 1.0) * 100.0, 2),
                 "vs_lo_pct": round((live_price / lo_20 - 1.0) * 100.0, 2),
+                "earnings_tag": ern_tag,
                 "signal": sig_label,
             }
         )
@@ -719,8 +761,17 @@ def run_all_markets_cycle(state: Dict, crypto_interval: str = "1d") -> Dict:
         stop_new,
     )
 
-    # 2. US Stocks & 3. HK Stocks
+    # 2. US Stocks & 3. HK Stocks (refresh upcoming earnings calendar once per UTC day)
     y_client = YahooEquityClient(cache_dir=os.path.join(BASE_DIR, "data"))
+    today_utc = datetime.fromtimestamp(now_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
+    if state.get("earnings_cache_day") != today_utc:
+        log_line("Refreshing upcoming earnings calendar (US + HK)...")
+        ern_dates = y_client.fetch_upcoming_earnings(DEFAULT_US_UNIVERSE + DEFAULT_HK_UNIVERSE)
+        if ern_dates:
+            state["earnings_dates"] = ern_dates
+            state["earnings_cache_day"] = today_utc
+            log_line(f"Earnings calendar cached: {len(ern_dates)} equities with upcoming dates.")
+
     log_line("Fetching US Stocks live bars...")
     state["sleeves"]["us"]["source"] = "Yahoo Finance Live (US NYSE/NASDAQ)"
     us_live = _fetch_equity_live(y_client, DEFAULT_US_UNIVERSE)
@@ -846,6 +897,16 @@ def format_status_digest(state: Dict) -> str:
             near.append(f"{label} {name} 距20H {r['vs_hi_pct']:+.2f}%")
     if near:
         lines.append("最接近突破: " + " | ".join(near))
+
+    # Highlight any US/HK stocks with earnings in the next 7 days
+    now_ms = int(time.time() * 1000)
+    soon_ern = []
+    for sym, dt_str in sorted(state.get("earnings_dates", {}).items()):
+        d = days_until_date(dt_str, now_ms)
+        if d is not None and 0 <= d <= 7:
+            soon_ern.append(f"{sym}({dt_str},剩{d}天)")
+    if soon_ern:
+        lines.append("⚠️ 近7日财报避雷: " + ", ".join(soon_ern))
     return "\n".join(lines)
 
 

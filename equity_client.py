@@ -9,6 +9,8 @@ Supports:
 - #26 Data Freeze check adapted for market trading days (accounts for weekends/holidays).
 """
 
+import concurrent.futures
+import http.cookiejar
 import json
 import os
 import time
@@ -167,6 +169,62 @@ class YahooEquityClient:
             with open(cache_path, "w", encoding="utf-8") as f:
                 json.dump(candles, f)
         return candles
+
+    def fetch_upcoming_earnings(self, symbols: List[str]) -> Dict[str, str]:
+        """
+        Fetch next upcoming earnings date (YYYY-MM-DD) for US & HK equities via
+        Yahoo Finance quoteSummary(calendarEvents). Returns {symbol: 'YYYY-MM-DD'}.
+        Fails gracefully per symbol so it never breaks a live paper cycle.
+        """
+        etfs = {"SPY", "QQQ", "2800.HK"}
+        targets = [s for s in symbols if s not in etfs]
+        if not targets:
+            return {}
+
+        cj = http.cookiejar.CookieJar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+        opener.addheaders = [("User-Agent", USER_AGENT)]
+        try:
+            try:
+                opener.open("https://fc.yahoo.com", timeout=6)
+            except Exception:
+                pass
+            crumb = opener.open(
+                "https://query2.finance.yahoo.com/v1/test/getcrumb", timeout=8
+            ).read().decode("utf-8").strip()
+        except Exception:
+            return {}
+
+        if not crumb:
+            return {}
+
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        out: Dict[str, str] = {}
+
+        def _one(sym: str) -> Tuple[str, Optional[str]]:
+            url = (
+                f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/"
+                f"{urllib.parse.quote(sym)}?modules=calendarEvents&crumb={urllib.parse.quote(crumb)}"
+            )
+            try:
+                raw = opener.open(url, timeout=8).read().decode("utf-8")
+                data = json.loads(raw)
+                res = (data.get("quoteSummary", {}).get("result") or [{}])[0]
+                edates = res.get("calendarEvents", {}).get("earnings", {}).get("earningsDate") or []
+                fmts = [e.get("fmt") for e in edates if isinstance(e, dict) and e.get("fmt")]
+                future = [d for d in sorted(fmts) if d >= today_str]
+                if future:
+                    return sym, future[0]
+            except Exception:
+                pass
+            return sym, None
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+            for f in concurrent.futures.as_completed([ex.submit(_one, s) for s in targets]):
+                sym, dt_str = f.result()
+                if dt_str:
+                    out[sym] = dt_str
+        return out
 
 
 def check_equity_data_freeze(candles: List[Dict], now_ms: int, max_stale_days: int = 5) -> Tuple[bool, str]:
