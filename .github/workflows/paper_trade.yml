@@ -58,6 +58,9 @@ jobs:
           git config user.name "paper-trader-bot"
           git config user.email "paper-trader-bot@users.noreply.github.com"
           git add state/paper_state.json state/DASHBOARD.md state/equity.csv
+          if [ -f docs/index.html ]; then
+            git add docs/index.html
+          fi
           if [ -f state/trades.csv ]; then
             git add state/trades.csv
           fi

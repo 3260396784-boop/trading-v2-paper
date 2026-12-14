@@ -33,6 +33,7 @@ from typing import Dict, List, Optional, Tuple
 
 from backtest_43 import make_market_config
 from binance_client import BinancePublicClient, check_data_freeze
+from dashboard_gen import write_rich_dashboard_md, write_web_console_html
 from equity_client import (
     DEFAULT_HK_UNIVERSE,
     DEFAULT_US_UNIVERSE,
@@ -58,14 +59,19 @@ STATE_FILE = os.path.join(STATE_DIR, "paper_state.json")
 TRADES_CSV = os.path.join(STATE_DIR, "trades.csv")
 EQUITY_CSV = os.path.join(STATE_DIR, "equity.csv")
 DASHBOARD_MD = os.path.join(STATE_DIR, "DASHBOARD.md")
+WEB_CONSOLE_HTML = os.path.join(BASE_DIR, "docs", "index.html")
 TRADE_REVIEWS_MD = os.path.join(STATE_DIR, "TRADE_REVIEWS.md")
 LOG_FILE = os.path.join(STATE_DIR, "paper.log")
 STOP_FILE = os.path.join(BASE_DIR, "STOP")
 KILL_FILE = os.path.join(BASE_DIR, "KILL")
 
 
-def send_notification(title: str, body: str) -> None:
-    """Optional phone notification via Telegram or generic JSON Webhook (Feishu/DingTalk/Discord)."""
+def _esc_html(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def send_notification(title: str, body: str, html_body: Optional[str] = None) -> None:
+    """Phone notification via Telegram (HTML rich formatting) or generic JSON Webhook."""
     import urllib.request
 
     tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -73,7 +79,23 @@ def send_notification(title: str, body: str) -> None:
     if tg_token and tg_chat:
         try:
             url = f"https://api.telegram.org/bot{tg_token}/sendMessage"
-            payload = json.dumps({"chat_id": tg_chat, "text": f"{title}\n\n{body}"}).encode("utf-8")
+            if html_body:
+                text = f"<b>{_esc_html(title)}</b>\n\n{html_body}"
+                data_obj = {
+                    "chat_id": tg_chat,
+                    "text": text,
+                    "parse_mode": "HTML",
+                    "disable_web_page_preview": True,
+                }
+            else:
+                text = f"<b>{_esc_html(title)}</b>\n\n{_esc_html(body)}"
+                data_obj = {
+                    "chat_id": tg_chat,
+                    "text": text,
+                    "parse_mode": "HTML",
+                    "disable_web_page_preview": True,
+                }
+            payload = json.dumps(data_obj).encode("utf-8")
             req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
             urllib.request.urlopen(req, timeout=10).read()
         except Exception as exc:
@@ -82,7 +104,6 @@ def send_notification(title: str, body: str) -> None:
     webhook = os.environ.get("WEBHOOK_URL", "").strip()
     if webhook:
         try:
-            # Compatible with Feishu (msg_type=text), DingTalk, and generic JSON webhooks
             if "feishu" in webhook or "larksuite" in webhook:
                 data = {"msg_type": "text", "content": {"text": f"{title}\n{body}"}}
             elif "dingtalk" in webhook:
@@ -97,76 +118,9 @@ def send_notification(title: str, body: str) -> None:
 
 
 def write_dashboard_md(state: Dict) -> None:
-    """Render a clean Markdown dashboard to state/DASHBOARD.md for GitHub web/mobile viewing."""
-    os.makedirs(STATE_DIR, exist_ok=True)
-    lines = [
-        f"# {state['paper_id']}",
-        "",
-        f"- **Updated**: `{state['last_updated']}` | **Cycle**: `#{state['cycles']}`",
-        "",
-        "## 账户总览（三市场独立子账户）",
-        "",
-        "| 市场 | 大盘环境(EMA50) | 初始本金 | 可用现金 | 浮动盈亏 | 总净值 | 收益率 | 已平仓(胜/负) | 累计手续费 |",
-        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :---: | ---: |",
-    ]
-    grand_init = 0.0
-    grand_tot = 0.0
-    for m_key, label in [("crypto", "币安加密 (5x 多空)"), ("us", "美股 (1x 做多)"), ("hk", "港股 (1x 做多/对照)")]:
-        sl = state["sleeves"][m_key]
-        upnl = sum(p.get("unrealized_pnl", 0.0) for p in sl["positions"].values())
-        tot = sl["cash_equity"] + upnl
-        ret = (tot / sl["initial_equity"] - 1.0) * 100.0
-        grand_init += sl["initial_equity"]
-        grand_tot += tot
-        ri = sl.get("regime_info") or {}
-        if ri.get("regime"):
-            reg_str = f"`{ri['leader']}` **{ri['regime']}** ({ri['close']:.2f}/{ri['ema50']:.2f})"
-        else:
-            reg_str = "-"
-        lines.append(
-            f"| {label} | {reg_str} | ${sl['initial_equity']:.2f} | ${sl['cash_equity']:.2f} | "
-            f"${upnl:+.2f} | **${tot:.2f}** | **{ret:+.2f}%** | "
-            f"{sl['closed_trades']} ({sl['wins']}/{sl['losses']}) | ${sl['total_fees']:.2f} |"
-        )
-    grand_ret = (grand_tot / grand_init - 1.0) * 100.0 if grand_init > 0 else 0.0
-    lines.append(f"| **合计** | `策略 #43b2` | **${grand_init:.2f}** | - | - | **${grand_tot:.2f}** | **{grand_ret:+.2f}%** | - | - |")
-
-    lines.append("\n## 当前持仓\n")
-    has_pos = False
-    lines.append("| 市场 | 标的 | 方向 | 开仓价 | 现价 | 动态止损 | 名义仓位 | 计划风险 | 浮动盈亏 |")
-    lines.append("| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for m_key in ("crypto", "us", "hk"):
-        for sym, p in state["sleeves"][m_key]["positions"].items():
-            has_pos = True
-            lines.append(
-                f"| {m_key.upper()} | `{sym}` | {p['side']} | {p['entry_price']:.4f} | "
-                f"{p['last_price']:.4f} | {p['stop_price']:.4f} | ${p['notional']:.1f} | "
-                f"${p['planned_risk']:.2f} | **${p['unrealized_pnl']:+.2f}** |"
-            )
-    if not has_pos:
-        lines.append("| - | 暂无持仓（等待日线收盘突破信号） | - | - | - | - | - | - | - |")
-
-    lines.append("\n## 最接近 20 日高点突破观察榜\n")
-    lines.append("| 市场 | 标的 | 现价 | ATR% | 20日高点 | 距高点 | 下次财报 | 信号 |")
-    lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | :---: | :---: |")
-    for m_key in ("crypto", "us", "hk"):
-        rows = sorted(state["sleeves"][m_key].get("scan", []), key=lambda r: abs(r["vs_hi_pct"]))[:5]
-        for r in rows:
-            tag = f"{r['symbol']} ({r['label']})" if r["label"] != r["symbol"] else r["symbol"]
-            ern = r.get("earnings_tag", "-")
-            lines.append(
-                f"| {m_key.upper()} | `{tag}` | {r['price']:.4f} | {r['atr_pct']:.2f}% | "
-                f"{r['hi_20']:.4f} | {r['vs_hi_pct']:+.2f}% | {ern} | {r['signal']} |"
-            )
-
-    if state.get("recent_reviews"):
-        lines.append("\n## 最近平仓复盘总结（自动生成）\n")
-        for rev in reversed(state["recent_reviews"][-5:]):
-            lines.append(rev)
-            lines.append("")
-
-    with open(DASHBOARD_MD, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+    """Render both rich Markdown (state/DASHBOARD.md) and dark-mode Web Console (docs/index.html)."""
+    write_rich_dashboard_md(state, DASHBOARD_MD)
+    write_web_console_html(state, EQUITY_CSV, TRADES_CSV, WEB_CONSOLE_HTML)
 
 
 def append_trade_review(
@@ -863,6 +817,60 @@ def print_dashboard(state: Dict) -> None:
     print("=" * 82, flush=True)
 
 
+def format_status_digest_html(state: Dict) -> str:
+    """Rich HTML Telegram digest with status lamps, monospace numbers, and clean hierarchy."""
+    lines = [f"<code>策略 #43b2 · 轮次 #{state['cycles']} · {state['last_updated']}</code>", ""]
+    grand_init = 0.0
+    grand_tot = 0.0
+    for m_key, icon, label in [("crypto", "🟡", "币安"), ("us", "🔵", "美股"), ("hk", "🟣", "港股")]:
+        sl = state["sleeves"][m_key]
+        upnl = sum(p.get("unrealized_pnl", 0.0) for p in sl["positions"].values())
+        tot = sl["cash_equity"] + upnl
+        ret = (tot / sl["initial_equity"] - 1.0) * 100.0
+        grand_init += sl["initial_equity"]
+        grand_tot += tot
+        ri = sl.get("regime_info") or {}
+        if ri.get("regime") == "BULL":
+            reg_tag = f"🟢{ri.get('leader','')}多"
+        elif ri.get("regime") == "BEAR":
+            reg_tag = f"🔴{ri.get('leader','')}空"
+        else:
+            reg_tag = "⚪待刷"
+        ret_str = f"{ret:+.2f}%"
+        lines.append(
+            f"{icon} <b>{label}</b> [{reg_tag}]  <code>${tot:.2f}</code> (<b>{ret_str}</b>) · 持仓{len(sl['positions'])} · 已平{sl['closed_trades']}"
+        )
+        for sym, p in sl["positions"].items():
+            up = p.get("unrealized_pnl", 0.0)
+            up_lamp = "🟢" if up >= 0 else "🔴"
+            lines.append(
+                f"   └ {up_lamp} <code>{sym}</code> {p['side']}  现<code>{p['last_price']:.2f}</code>  损<code>{p['stop_price']:.2f}</code>  <b>${up:+.2f}</b>"
+            )
+    grand_ret = (grand_tot / grand_init - 1.0) * 100.0 if grand_init > 0 else 0.0
+    lines.append("")
+    lines.append(f"💼 <b>合并净值</b>：<code>${grand_tot:.2f}</code> / ${grand_init:.0f} (<b>{grand_ret:+.2f}%</b>)")
+
+    near = []
+    for m_key, label in [("crypto", "币安"), ("us", "美股"), ("hk", "港股")]:
+        rows = sorted(state["sleeves"][m_key].get("scan", []), key=lambda r: abs(r["vs_hi_pct"]))
+        if rows:
+            r = rows[0]
+            name = f"{r['symbol']}({r['label']})" if r["label"] != r["symbol"] else r["symbol"]
+            near.append(f"{label} <code>{name}</code> {r['vs_hi_pct']:+.1f}%")
+    if near:
+        lines.append("🎯 <b>最接近突破</b>：" + " ｜ ".join(near))
+
+    now_ms = int(time.time() * 1000)
+    soon_ern = []
+    for sym, dt_str in sorted(state.get("earnings_dates", {}).items()):
+        d = days_until_date(dt_str, now_ms)
+        if d is not None and 0 <= d <= 7:
+            soon_ern.append(f"<code>{sym}</code>({dt_str},剩{d}天)")
+    if soon_ern:
+        lines.append("⚠️ <b>近7日财报避雷</b>：" + ", ".join(soon_ern))
+    return "\n".join(lines)
+
+
 def format_status_digest(state: Dict) -> str:
     lines = [f"策略 #43b2 (龙头EMA50滤网) | Cycle #{state['cycles']} | {state['last_updated']}"]
     grand_init = 0.0
@@ -949,10 +957,18 @@ def main():
         now_utc = datetime.now(timezone.utc)
         today_utc = now_utc.strftime("%Y-%m-%d")
         if args.notify_now:
-            send_notification("[Paper #6 云端推送测试/实时状态]", format_status_digest(state))
+            send_notification(
+                "📊 Paper #6 云端实时状态",
+                format_status_digest(state),
+                html_body=format_status_digest_html(state),
+            )
             log_line("Sent manual Telegram/Webhook status digest.")
         elif now_utc.hour == 0 and state.get("last_daily_digest_day") != today_utc:
-            send_notification("[Paper #6 每日早 8 点三市场日报]", format_status_digest(state))
+            send_notification(
+                "🌅 Paper #6 早 8 点三市场日报",
+                format_status_digest(state),
+                html_body=format_status_digest_html(state),
+            )
             state["last_daily_digest_day"] = today_utc
             save_state(state)
             log_line("Sent daily morning Telegram/Webhook digest.")
