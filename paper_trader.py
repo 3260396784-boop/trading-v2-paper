@@ -106,8 +106,8 @@ def write_dashboard_md(state: Dict) -> None:
         "",
         "## 账户总览（三市场独立子账户）",
         "",
-        "| 市场 | 初始本金 | 可用现金 | 浮动盈亏 | 总净值 | 收益率 | 已平仓(胜/负) | 累计手续费 | 数据源 |",
-        "| :--- | ---: | ---: | ---: | ---: | ---: | :---: | ---: | :--- |",
+        "| 市场 | 大盘环境(EMA50) | 初始本金 | 可用现金 | 浮动盈亏 | 总净值 | 收益率 | 已平仓(胜/负) | 累计手续费 |",
+        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :---: | ---: |",
     ]
     grand_init = 0.0
     grand_tot = 0.0
@@ -118,13 +118,18 @@ def write_dashboard_md(state: Dict) -> None:
         ret = (tot / sl["initial_equity"] - 1.0) * 100.0
         grand_init += sl["initial_equity"]
         grand_tot += tot
+        ri = sl.get("regime_info") or {}
+        if ri.get("regime"):
+            reg_str = f"`{ri['leader']}` **{ri['regime']}** ({ri['close']:.2f}/{ri['ema50']:.2f})"
+        else:
+            reg_str = "-"
         lines.append(
-            f"| {label} | ${sl['initial_equity']:.2f} | ${sl['cash_equity']:.2f} | "
+            f"| {label} | {reg_str} | ${sl['initial_equity']:.2f} | ${sl['cash_equity']:.2f} | "
             f"${upnl:+.2f} | **${tot:.2f}** | **{ret:+.2f}%** | "
-            f"{sl['closed_trades']} ({sl['wins']}/{sl['losses']}) | ${sl['total_fees']:.2f} | {sl.get('source') or '-'} |"
+            f"{sl['closed_trades']} ({sl['wins']}/{sl['losses']}) | ${sl['total_fees']:.2f} |"
         )
     grand_ret = (grand_tot / grand_init - 1.0) * 100.0 if grand_init > 0 else 0.0
-    lines.append(f"| **合计** | **${grand_init:.2f}** | - | - | **${grand_tot:.2f}** | **{grand_ret:+.2f}%** | - | - | - |")
+    lines.append(f"| **合计** | `策略 #43b2` | **${grand_init:.2f}** | - | - | **${grand_tot:.2f}** | **{grand_ret:+.2f}%** | - | - |")
 
     lines.append("\n## 当前持仓\n")
     has_pos = False
@@ -347,7 +352,7 @@ def _fetch_crypto_live(client: BinancePublicClient, symbols: List[str], interval
     out = {}
 
     def _one(sym: str):
-        candles = client.get_klines(sym, interval=interval, limit=90)
+        candles = client.get_klines(sym, interval=interval, limit=120)
         px = candles[-1]["close"]
         return sym, candles, px
 
@@ -381,6 +386,32 @@ def _fetch_equity_live(client: YahooEquityClient, symbols: List[str]) -> Dict[st
     return out
 
 
+LEADER_BY_MARKET = {
+    "crypto": "BTCUSDT",
+    "us": "SPY",
+    "hk": "2800.HK",
+}
+
+
+def compute_leader_regime(market: str, live_map: Dict[str, Tuple[List[Dict], float]], ema_period: int = 50) -> Dict:
+    """#43b2 Macro Leader EMA(50) Regime Filter (strictly on latest closed daily bar)."""
+    leader = LEADER_BY_MARKET.get(market)
+    if not leader or leader not in live_map:
+        return {"leader": leader or "-", "regime": None, "close": 0.0, "ema50": 0.0}
+    candles, _ = live_map[leader]
+    closed = candles[:-1]
+    if len(closed) < ema_period + 2:
+        return {"leader": leader, "regime": None, "close": 0.0, "ema50": 0.0}
+    closes = [c["close"] for c in closed]
+    emas = compute_ema(closes, ema_period)
+    em = emas[-1]
+    if em is None:
+        return {"leader": leader, "regime": None, "close": 0.0, "ema50": 0.0}
+    last_close = closes[-1]
+    regime = "BULL" if last_close > em else "BEAR"
+    return {"leader": leader, "regime": regime, "close": last_close, "ema50": em}
+
+
 def process_sleeve(
     state: Dict,
     market: str,
@@ -395,6 +426,15 @@ def process_sleeve(
         sleeve["day_id"] = today_str
         sleeve["day_start_equity"] = sleeve["cash_equity"]
         sleeve["halted_today"] = False
+
+    # #43b2 Macro Leader EMA(50) Regime Filter
+    regime_info = compute_leader_regime(market, live_map, ema_period=50)
+    sleeve["regime_info"] = regime_info
+    leader_regime = regime_info.get("regime")
+    log_line(
+        f"[REGIME #43b2 {market.upper()}] {regime_info['leader']}={leader_regime} "
+        f"(close={regime_info['close']:.2f}, EMA50={regime_info['ema50']:.2f})"
+    )
 
     apply_funding = False
     if market == "crypto" and cfg.funding_per_8h > 0:
@@ -553,9 +593,24 @@ def process_sleeve(
         ):
             sleeve["halted_today"] = True
 
-        # 3. Evaluate entry signal on latest closed bar
+        # 3. Evaluate entry signal on latest closed bar + #43b2 Leader EMA50 Regime gate
         idx = len(closed_candles) - 1
-        sig = evaluate_entry_signal(closed_candles, idx, atrs, emas, cfg)
+        raw_sig = evaluate_entry_signal(closed_candles, idx, atrs, emas, cfg)
+        sig = raw_sig
+        sig_label = "-"
+        if raw_sig is not None:
+            if leader_regime is None:
+                sig = None
+                sig_label = f"{raw_sig['side']}(无大盘)"
+            elif raw_sig["side"] == "LONG" and leader_regime != "BULL":
+                sig = None
+                sig_label = "LONG(逆大盘拦)"
+            elif raw_sig["side"] == "SHORT" and leader_regime != "BEAR":
+                sig = None
+                sig_label = "SHORT(逆大盘拦)"
+            else:
+                sig_label = raw_sig["side"]
+
         lb_window = closed_candles[idx - cfg.entry_lookback : idx]
         hi_20 = max(b["high"] for b in lb_window)
         lo_20 = min(b["low"] for b in lb_window)
@@ -570,7 +625,7 @@ def process_sleeve(
                 "lo_20": lo_20,
                 "vs_hi_pct": round((live_price / hi_20 - 1.0) * 100.0, 2),
                 "vs_lo_pct": round((live_price / lo_20 - 1.0) * 100.0, 2),
-                "signal": sig["side"] if sig else "-",
+                "signal": sig_label,
             }
         )
 
@@ -758,7 +813,7 @@ def print_dashboard(state: Dict) -> None:
 
 
 def format_status_digest(state: Dict) -> str:
-    lines = [f"Cycle #{state['cycles']} | {state['last_updated']}"]
+    lines = [f"策略 #43b2 (龙头EMA50滤网) | Cycle #{state['cycles']} | {state['last_updated']}"]
     grand_init = 0.0
     grand_tot = 0.0
     for m_key, label in [("crypto", "币安"), ("us", "美股"), ("hk", "港股")]:
@@ -769,8 +824,10 @@ def format_status_digest(state: Dict) -> str:
         grand_init += sl["initial_equity"]
         grand_tot += tot
         pos_cnt = len(sl["positions"])
+        ri = sl.get("regime_info") or {}
+        reg_tag = f"[{ri.get('leader','')}:{ri.get('regime','-')}]" if ri.get("regime") else ""
         lines.append(
-            f"• {label}: ${tot:.2f} ({ret:+.2f}%) | 持仓:{pos_cnt} | 已平:{sl['closed_trades']}({sl['wins']}胜/{sl['losses']}负)"
+            f"• {label}{reg_tag}: ${tot:.2f} ({ret:+.2f}%) | 持仓:{pos_cnt} | 已平:{sl['closed_trades']}({sl['wins']}胜/{sl['losses']}负)"
         )
         for sym, p in sl["positions"].items():
             lines.append(
