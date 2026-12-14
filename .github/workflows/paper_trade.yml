@@ -1,0 +1,66 @@
+name: Paper #6 Cloud Runner (Binance + US + HK)
+
+on:
+  schedule:
+    # Run every hour at minute 05 UTC (just after 1h/4h/1d bar close)
+    - cron: "5 * * * *"
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: "Reset virtual accounts to $1,400 each (true/false)"
+        required: false
+        default: "false"
+
+permissions:
+  contents: write
+
+jobs:
+  run-paper-trader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Multi-Market Virtual Paper Cycle
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+        run: |
+          if [ "${{ github.event.inputs.reset }}" = "true" ]; then
+            python -u paper_trader.py --reset --once
+          else
+            python -u paper_trader.py --once
+          fi
+
+      - name: Publish Dashboard to Job Summary
+        if: always()
+        run: |
+          if [ -f state/DASHBOARD.md ]; then
+            cat state/DASHBOARD.md >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Commit updated virtual ledger
+        run: |
+          git config user.name "paper-trader-bot"
+          git config user.email "paper-trader-bot@users.noreply.github.com"
+          git add state/paper_state.json state/DASHBOARD.md state/equity.csv
+          if [ -f state/trades.csv ]; then
+            git add state/trades.csv
+          fi
+          if [ -f state/TRADE_REVIEWS.md ]; then
+            git add state/TRADE_REVIEWS.md
+          fi
+          if git diff --cached --quiet; then
+            echo "No state changes to commit."
+          else
+            git commit -m "chore(paper): cycle update $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git pull --rebase origin main || git pull --rebase origin master || true
+            git push
+          fi

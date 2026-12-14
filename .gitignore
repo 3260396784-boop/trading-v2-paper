@@ -1,0 +1,11 @@
+# Historical backtest cache (large, not needed for live cloud runner)
+data/
+reports/
+__pycache__/
+*.pyc
+*.tmp
+.env
+
+# Keep virtual paper state tracked in git for GitHub Actions persistence:
+# state/paper_state.json, state/trades.csv, state/equity.csv, state/DASHBOARD.md
+state/paper.log
