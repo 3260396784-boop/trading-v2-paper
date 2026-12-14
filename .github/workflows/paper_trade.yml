@@ -1,4 +1,4 @@
-name: Paper #6 Cloud Runner (Binance + US + HK)
+name: "Paper #6 Cloud Runner (Binance + US + HK)"
 
 on:
   schedule:
@@ -10,6 +10,10 @@ on:
         description: "Reset virtual accounts to $1,400 each (true/false)"
         required: false
         default: "false"
+      notify_now:
+        description: "Send Telegram status digest right away (true/false)"
+        required: false
+        default: "true"
 
 permissions:
   contents: write
@@ -33,11 +37,14 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
         run: |
+          EXTRA_FLAGS=""
           if [ "${{ github.event.inputs.reset }}" = "true" ]; then
-            python -u paper_trader.py --reset --once
-          else
-            python -u paper_trader.py --once
+            EXTRA_FLAGS="$EXTRA_FLAGS --reset"
           fi
+          if [ "${{ github.event.inputs.notify_now }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --notify-now"
+          fi
+          python -u paper_trader.py --once $EXTRA_FLAGS
 
       - name: Publish Dashboard to Job Summary
         if: always()

@@ -757,6 +757,41 @@ def print_dashboard(state: Dict) -> None:
     print("=" * 82, flush=True)
 
 
+def format_status_digest(state: Dict) -> str:
+    lines = [f"Cycle #{state['cycles']} | {state['last_updated']}"]
+    grand_init = 0.0
+    grand_tot = 0.0
+    for m_key, label in [("crypto", "币安"), ("us", "美股"), ("hk", "港股")]:
+        sl = state["sleeves"][m_key]
+        upnl = sum(p.get("unrealized_pnl", 0.0) for p in sl["positions"].values())
+        tot = sl["cash_equity"] + upnl
+        ret = (tot / sl["initial_equity"] - 1.0) * 100.0
+        grand_init += sl["initial_equity"]
+        grand_tot += tot
+        pos_cnt = len(sl["positions"])
+        lines.append(
+            f"• {label}: ${tot:.2f} ({ret:+.2f}%) | 持仓:{pos_cnt} | 已平:{sl['closed_trades']}({sl['wins']}胜/{sl['losses']}负)"
+        )
+        for sym, p in sl["positions"].items():
+            lines.append(
+                f"   └ {sym} {p['side']} 现:{p['last_price']:.4f} 止损:{p['stop_price']:.4f} 浮盈:${p['unrealized_pnl']:+.2f}"
+            )
+    grand_ret = (grand_tot / grand_init - 1.0) * 100.0 if grand_init > 0 else 0.0
+    lines.append(f"合计净值: ${grand_tot:.2f} / ${grand_init:.2f} ({grand_ret:+.2f}%)")
+
+    # Top closest breakout candidate per market
+    near = []
+    for m_key, label in [("crypto", "币安"), ("us", "美股"), ("hk", "港股")]:
+        rows = sorted(state["sleeves"][m_key].get("scan", []), key=lambda r: abs(r["vs_hi_pct"]))
+        if rows:
+            r = rows[0]
+            name = f"{r['symbol']}({r['label']})" if r["label"] != r["symbol"] else r["symbol"]
+            near.append(f"{label} {name} 距20H {r['vs_hi_pct']:+.2f}%")
+    if near:
+        lines.append("最接近突破: " + " | ".join(near))
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Multi-Market Virtual Paper Trader (#6)")
     parser.add_argument("--crypto-interval", default="1d", choices=["1d", "4h"])
@@ -765,6 +800,7 @@ def main():
     parser.add_argument("--poll", type=int, default=300)
     parser.add_argument("--status", action="store_true")
     parser.add_argument("--reset", action="store_true")
+    parser.add_argument("--notify-now", action="store_true", help="Send Telegram/Webhook status digest right away")
     args = parser.parse_args()
 
     if args.reset and os.path.exists(STATE_FILE):
@@ -791,6 +827,17 @@ def main():
     else:
         state = run_all_markets_cycle(state, args.crypto_interval)
         print_dashboard(state)
+        # Daily morning digest at Beijing 08:xx (UTC 00:xx) or explicit --notify-now
+        now_utc = datetime.now(timezone.utc)
+        today_utc = now_utc.strftime("%Y-%m-%d")
+        if args.notify_now:
+            send_notification("[Paper #6 云端推送测试/实时状态]", format_status_digest(state))
+            log_line("Sent manual Telegram/Webhook status digest.")
+        elif now_utc.hour == 0 and state.get("last_daily_digest_day") != today_utc:
+            send_notification("[Paper #6 每日早 8 点三市场日报]", format_status_digest(state))
+            state["last_daily_digest_day"] = today_utc
+            save_state(state)
+            log_line("Sent daily morning Telegram/Webhook digest.")
 
 
 if __name__ == "__main__":
