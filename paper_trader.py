@@ -34,6 +34,7 @@ from typing import Dict, List, Optional, Tuple
 from backtest_43 import make_market_config
 from binance_client import BinancePublicClient, check_data_freeze
 from dashboard_gen import write_rich_dashboard_md, write_web_console_html
+from risk_guard import compute_sleeve_open_risk, pre_trade_risk_check
 from equity_client import (
     DEFAULT_HK_UNIVERSE,
     DEFAULT_US_UNIVERSE,
@@ -610,6 +611,19 @@ def process_sleeve(
         hi_20 = max(b["high"] for b in lb_window)
         lo_20 = min(b["low"] for b in lb_window)
 
+        # #44 Dual-Speed 55-bar Donchian resonance indicator (pysystemtrade lesson)
+        dual_55 = False
+        if idx >= 56:
+            w55 = closed_candles[idx - 55 : idx]
+            hi_55 = max(b["high"] for b in w55)
+            lo_55 = min(b["low"] for b in w55)
+            c_close = closed_candles[idx]["close"]
+            if raw_sig is not None:
+                if (raw_sig["side"] == "LONG" and c_close > hi_55) or (raw_sig["side"] == "SHORT" and c_close < lo_55):
+                    dual_55 = True
+                    if sig is not None:
+                        sig_label = f"{raw_sig['side']}(20+55共振)"
+
         scan_rows.append(
             {
                 "symbol": sym,
@@ -621,6 +635,7 @@ def process_sleeve(
                 "vs_hi_pct": round((live_price / hi_20 - 1.0) * 100.0, 2),
                 "vs_lo_pct": round((live_price / lo_20 - 1.0) * 100.0, 2),
                 "earnings_tag": ern_tag,
+                "dual_55": dual_55,
                 "signal": sig_label,
             }
         )
@@ -644,6 +659,22 @@ def process_sleeve(
             qty, notional, margin, planned_risk = compute_position_size(
                 sleeve["cash_equity"], fill_price, sig["stop_dist"], cfg
             )
+            # Engine-level RiskGuard (NautilusTrader / pysystemtrade):
+            # 1) Pre-trade slippage/gap <= 3%  2) Sleeve total open-risk <= 3%
+            ok_risk, risk_reason = pre_trade_risk_check(
+                sleeve,
+                sig["side"],
+                sig["signal_close"],
+                live_price,
+                planned_risk,
+                max_portfolio_open_risk_pct=3.0,
+                max_entry_gap_pct=3.0,
+            )
+            if not ok_risk:
+                log_line(f"[RISK GUARD {market.upper()}] {sym} {sig['side']} blocked: {risk_reason}")
+                scan_rows[-1]["signal"] = f"{sig['side']}({risk_reason})"
+                continue
+
             used_margin = sum(p["margin"] for p in sleeve["positions"].values())
             if qty > 0 and (used_margin + margin) <= sleeve["cash_equity"] * 0.95:
                 entry_fee = notional * cfg.taker_fee_rate
@@ -672,17 +703,27 @@ def process_sleeve(
                     "lowest": fill_price,
                     "funding_paid": 0.0,
                     "unrealized_pnl": 0.0,
+                    "dual_55": dual_55,
                 }
+                tag55 = " [20+55双速共振]" if dual_55 else ""
                 log_line(
-                    f"[OPEN {market.upper()}] {sym} {sig['side']} @ {fill_price:.4f} | "
+                    f"[OPEN {market.upper()}] {sym} {sig['side']}{tag55} @ {fill_price:.4f} | "
                     f"Notional:${notional:.2f} Risk:${planned_risk:.2f} InitSL:{init_stop:.4f}"
                 )
                 send_notification(
-                    f"[Paper #6 开仓] {market.upper()} {sym} {sig['side']}",
+                    f"🟢 Paper #6 开仓 | {market.upper()} {sym} {sig['side']}{tag55}",
                     f"入场: {fill_price:.4f} | 名义: ${notional:.2f} | 计划风险: ${planned_risk:.2f} | 初始止损: {init_stop:.4f}",
+                    html_body=(
+                        f"标的：<b>{sym}</b> ({market.upper()}) · <b>{sig['side']}</b>{tag55}\n"
+                        f"入场：<code>{fill_price:.4f}</code> ｜ 初始止损：<code>{init_stop:.4f}</code>\n"
+                        f"名义仓位：<code>${notional:.2f}</code> ｜ 计划风险：<code>${planned_risk:.2f}</code>"
+                    ),
                 )
 
     sleeve["scan"] = scan_rows
+    or_usd, or_pct = compute_sleeve_open_risk(sleeve)
+    sleeve["open_risk_usd"] = round(or_usd, 2)
+    sleeve["open_risk_pct"] = round(or_pct, 2)
     total_eq = sleeve["cash_equity"] + sum(
         p.get("unrealized_pnl", 0.0) for p in sleeve["positions"].values()
     )
@@ -847,8 +888,17 @@ def format_status_digest_html(state: Dict) -> str:
                 f"   └ {up_lamp} <code>{sym}</code> {p['side']}  现<code>{p['last_price']:.2f}</code>  损<code>{p['stop_price']:.2f}</code>  <b>${up:+.2f}</b>"
             )
     grand_ret = (grand_tot / grand_init - 1.0) * 100.0 if grand_init > 0 else 0.0
+    # Highlight real-money candidate portfolio (Crypto + US, 6y corr=0.10, MaxDD -12.65%)
+    c_sl, u_sl = state["sleeves"]["crypto"], state["sleeves"]["us"]
+    cand_tot = (
+        c_sl["cash_equity"] + sum(p.get("unrealized_pnl", 0.0) for p in c_sl["positions"].values())
+        + u_sl["cash_equity"] + sum(p.get("unrealized_pnl", 0.0) for p in u_sl["positions"].values())
+    )
+    cand_init = c_sl["initial_equity"] + u_sl["initial_equity"]
+    cand_ret = (cand_tot / cand_init - 1.0) * 100.0 if cand_init > 0 else 0.0
     lines.append("")
-    lines.append(f"💼 <b>合并净值</b>：<code>${grand_tot:.2f}</code> / ${grand_init:.0f} (<b>{grand_ret:+.2f}%</b>)")
+    lines.append(f"⭐ <b>实盘候选组合 (币安+美股)</b>：<code>${cand_tot:.2f}</code> / ${cand_init:.0f} (<b>{cand_ret:+.2f}%</b>)")
+    lines.append(f"💼 <b>三池总净值 (含港股对照)</b>：<code>${grand_tot:.2f}</code> / ${grand_init:.0f} (<b>{grand_ret:+.2f}%</b>)")
 
     near = []
     for m_key, label in [("crypto", "币安"), ("us", "美股"), ("hk", "港股")]:

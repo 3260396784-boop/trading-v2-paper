@@ -77,9 +77,10 @@ def write_rich_dashboard_md(state: Dict, dashboard_md_path: str) -> None:
 
         ret_badge = f"🟢 **+{ret:.2f}%**" if ret > 0 else (f"🔴 **{ret:.2f}%**" if ret < 0 else "⚪ **0.00%**")
         upnl_str = f"+${upnl:.2f}" if upnl >= 0 else f"-${abs(upnl):.2f}"
+        or_pct = sl.get("open_risk_pct", 0.0)
         sleeve_rows.append(
             f"| {icon} {label} | {reg_str} | **${tot:.2f}** | {ret_badge} | `{upnl_str}` | "
-            f"{len(sl['positions'])} / 4 | {sl['closed_trades']} ({sl['wins']}W/{sl['losses']}L) | ${sl['total_fees']:.2f} |"
+            f"{len(sl['positions'])}/4 (敞口{or_pct:.1f}%) | {sl['closed_trades']} ({sl['wins']}W/{sl['losses']}L) | ${sl['total_fees']:.2f} |"
         )
 
     grand_ret = (grand_tot / grand_init - 1.0) * 100.0 if grand_init > 0 else 0.0
@@ -88,7 +89,7 @@ def write_rich_dashboard_md(state: Dict, dashboard_md_path: str) -> None:
     lines = [
         "# 📊 Paper #6 三市场云端虚拟盘控制台",
         "",
-        f"> **策略版本**：`Exp #43b2`（日线 20 根突破 + ATR 以损定仓 + 3×ATR 移动止损 + 龙头 EMA50 滤网 + 财报前 3 天避雷）  ",
+        f"> **策略版本**：`Exp #43b2 + RiskGuard`（日线 20 根突破 + 55 日双速共振 + ATR 移动止损 + 龙头 EMA50 + 财报前 3 天避雷 + 在途风险 ≤ 3% + 跳空滑点 ≤ 3%）  ",
         f"> **最后更新**：`{state['last_updated']}` ｜ **运行轮次**：`#{state['cycles']}` ｜ **总净值**：**${grand_tot:.2f}** ({grand_badge}) ｜ **在途持仓**：`{total_open}` ｜ **累计平仓**：`{total_closed}`",
         "",
         "---",
