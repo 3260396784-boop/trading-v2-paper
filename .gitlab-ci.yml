@@ -1,0 +1,49 @@
+# GitLab CI/CD 24/7 Cloud Runner for Paper #6 (Binance Crypto + US Stocks + HK Stocks)
+#
+# Free tier tip: GitLab free tier includes 400 compute minutes/month.
+# Schedule recommended: every 4 hours -> cron "5 */4 * * *" (~180 min/month, well within free limit).
+
+stages:
+  - paper
+
+run_paper_trader:
+  stage: paper
+  image: python:3.11-alpine
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+  before_script:
+    - apk add --no-cache git
+  script:
+    - |
+      if [ "${RESET_ACCOUNT}" = "true" ]; then
+        python -u paper_trader.py --reset --once
+      else
+        python -u paper_trader.py --once
+      fi
+    - |
+      if [ -n "${GIT_PUSH_TOKEN}" ]; then
+        git config user.name "paper-trader-bot"
+        git config user.email "paper-trader-bot@users.noreply.gitlab.com"
+        git add state/paper_state.json state/DASHBOARD.md state/equity.csv
+        [ -f state/trades.csv ] && git add state/trades.csv || true
+        [ -f state/TRADE_REVIEWS.md ] && git add state/TRADE_REVIEWS.md || true
+        if git diff --cached --quiet; then
+          echo "No state changes to commit."
+        else
+          git commit -m "chore(paper): cycle update $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
+          git remote set-url origin "https://oauth2:${GIT_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+          git push origin HEAD:${CI_COMMIT_REF_NAME}
+        fi
+      else
+        echo "[INFO] GIT_PUSH_TOKEN not set; state saved in job artifacts only. Set CI/CD variable GIT_PUSH_TOKEN to persist across runs."
+      fi
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - state/DASHBOARD.md
+      - state/paper_state.json
+      - state/equity.csv
+      - state/trades.csv
+      - state/TRADE_REVIEWS.md

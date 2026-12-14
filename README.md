@@ -1,22 +1,37 @@
 # Trading v2 — 三市场虚拟盘（币安加密 + 美股 + 港股）
 
-## 关电脑 24/7 云端免费运行（3 步上线）
+## 方案 A：GitLab.com 免费 24/7 云端定时运行（推荐）
 
-1. **新建一个 GitHub 私有仓库（Private）**，例如 `trading-v2-paper`（不要勾选初始化 README）。
-2. **在本目录执行以下 3 条命令推送代码**（把 `<你的用户名>` 换成你自己的 GitHub 用户名）：
+GitLab 免费版每月提供 400 分钟免费云端运行额度，按 **每 4 小时跑一次**（`5 */4 * * *`）每月仅消耗约 180 分钟，完全免费且关电脑不断电。
+
+1. **在 GitLab 新建空白私有项目**（`https://gitlab.com/projects/new#blank_project`）：
+   - Project name：`trading-v2-paper`
+   - Visibility Level：**Private**
+   - 取消勾选 *Initialize repository with a README* → 点 **Create project**。
+2. **创建一个可回写账本的 Token**（让云端每轮把最新 `paper_state.json`、`trades.csv`、`TRADE_REVIEWS.md` 存回仓库）：
+   - 在项目左侧进 **Settings → Access Tokens**（若免费版限制项目 Token，可用个人头像 → **Preferences → Access Tokens**）
+   - 勾选 `write_repository` 权限 → 生成并复制 Token；
+   - 在项目左侧进 **Settings → CI/CD → Variables** → 新增变量：
+     - Key：`GIT_PUSH_TOKEN`
+     - Value：粘贴刚才的 Token（勾选 Masked）
+3. **本地推送代码**：
    ```powershell
    cd C:\Users\32603\.gemini\antigravity\scratch\trading-v2
-   git remote add origin https://github.com/<你的用户名>/trading-v2-paper.git
+   git remote add origin https://gitlab.com/<你的GitLab用户名>/trading-v2-paper.git
    git push -u origin main
    ```
-3. **打开 GitHub 仓库的 `Actions` 页面**：
-   - 点击左侧 **Paper #6 Cloud Runner (Binance + US + HK)** → 点 **Run workflow** 可立即手动跑一次测试；
-   - 之后 GitHub 云端会**每小时第 5 分钟自动执行**，你关电脑也会 24/7 持续运行并自动更新账本。
+4. **开启云端定时任务**：
+   - 项目左侧进 **Build → Pipeline schedules → New schedule**
+   - Description：`Paper #6 Every 4 Hours`
+   - Interval Pattern：选 Custom，填 `5 */4 * * *`（UTC 每 4 小时第 5 分钟执行）
+   - Target branch：`main` → 保存后点播放按钮测试跑一次即可。
+
+---
 
 ## 手机随时看盘与推送通知
 
-- **看最新持仓与净值**：打开 GitHub 手机 App 或网页，直接点开 [`state/DASHBOARD.md`](state/DASHBOARD.md) 即可看到三市场完整净值、持仓与突破观察表。
-- **开平仓手机推送（可选）**：在 GitHub 仓库 `Settings -> Secrets and variables -> Actions` 里配置以下任一密钥，有新开仓/平仓/熔断时自动推送到手机：
+- **看最新净值、持仓与逐笔复盘**：直接打开仓库里的 [`state/DASHBOARD.md`](state/DASHBOARD.md) 和 `state/TRADE_REVIEWS.md`。
+- **开平仓手机推送（可选）**：在 CI/CD Variables 中添加：
   - Telegram：`TELEGRAM_BOT_TOKEN` 和 `TELEGRAM_CHAT_ID`
   - 飞书 / 钉钉 / Discord：`WEBHOOK_URL`
 
