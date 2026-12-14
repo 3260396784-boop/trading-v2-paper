@@ -656,8 +656,11 @@ def process_sleeve(
                 if sig["side"] == "LONG"
                 else live_price * (1.0 - cfg.entry_slip_rate)
             )
+            # Exp #46 Combo C Dynamic Conviction Sizing (0.75% base 20d, 1.25% on 20d+55d dual-speed resonance)
+            conv_risk_pct = 0.0125 if dual_55 else 0.0075
+            sizing_cfg = StrategyConfig(**{**cfg.__dict__, "risk_pct_per_trade": conv_risk_pct})
             qty, notional, margin, planned_risk = compute_position_size(
-                sleeve["cash_equity"], fill_price, sig["stop_dist"], cfg
+                sleeve["cash_equity"], fill_price, sig["stop_dist"], sizing_cfg
             )
             # Engine-level RiskGuard (NautilusTrader / pysystemtrade):
             # 1) Pre-trade slippage/gap <= 3%  2) Sleeve total open-risk <= 3%
