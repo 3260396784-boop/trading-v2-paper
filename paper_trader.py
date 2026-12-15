@@ -741,14 +741,19 @@ def run_all_markets_cycle(state: Dict, crypto_interval: str = "1d") -> Dict:
     state["cycles"] += 1
     now_ms = int(time.time() * 1000)
 
-    # 1. Binance Crypto
+    # 1. Binance Crypto (dynamic 36-coin breadth pool + open position symbols)
     log_line("Fetching Binance Crypto live bars...")
     b_client = BinancePublicClient(prefer_futures=True, cache_dir=os.path.join(BASE_DIR, "data"))
     mode, b_url = b_client.detect_endpoint()
     b_now_ms = b_client.get_server_time_ms()
     state["sleeves"]["crypto"]["source"] = f"Binance {mode} ({b_url})"
-    crypto_live = _fetch_crypto_live(b_client, DEFAULT_UNIVERSE, crypto_interval)
-    log_line(f"Crypto fetched: {len(crypto_live)}/{len(DEFAULT_UNIVERSE)} symbols")
+    active_crypto_pool = b_client.get_dynamic_usdt_universe(DEFAULT_UNIVERSE, max_symbols=36)
+    for open_sym in state["sleeves"]["crypto"].get("positions", {}).keys():
+        if open_sym not in active_crypto_pool:
+            active_crypto_pool.append(open_sym)
+    state["sleeves"]["crypto"]["pool_size"] = len(active_crypto_pool)
+    crypto_live = _fetch_crypto_live(b_client, active_crypto_pool, crypto_interval)
+    log_line(f"Crypto fetched: {len(crypto_live)}/{len(active_crypto_pool)} symbols")
     process_sleeve(
         state,
         "crypto",
@@ -759,19 +764,22 @@ def run_all_markets_cycle(state: Dict, crypto_interval: str = "1d") -> Dict:
         stop_new,
     )
 
-    # 2. US Stocks & 3. HK Stocks (refresh upcoming earnings calendar once per UTC day)
+    # 2. US Stocks & 3. HK Stocks (refresh upcoming earnings calendar once per UTC day or on universe expansion)
     y_client = YahooEquityClient(cache_dir=os.path.join(BASE_DIR, "data"))
     today_utc = datetime.fromtimestamp(now_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
-    if state.get("earnings_cache_day") != today_utc:
+    eq_univ_size = len(DEFAULT_US_UNIVERSE) + len(DEFAULT_HK_UNIVERSE)
+    if state.get("earnings_cache_day") != today_utc or state.get("earnings_universe_size") != eq_univ_size:
         log_line("Refreshing upcoming earnings calendar (US + HK)...")
         ern_dates = y_client.fetch_upcoming_earnings(DEFAULT_US_UNIVERSE + DEFAULT_HK_UNIVERSE)
         if ern_dates:
             state["earnings_dates"] = ern_dates
             state["earnings_cache_day"] = today_utc
+            state["earnings_universe_size"] = eq_univ_size
             log_line(f"Earnings calendar cached: {len(ern_dates)} equities with upcoming dates.")
 
     log_line("Fetching US Stocks live bars...")
     state["sleeves"]["us"]["source"] = "Yahoo Finance Live (US NYSE/NASDAQ)"
+    state["sleeves"]["us"]["pool_size"] = len(DEFAULT_US_UNIVERSE)
     us_live = _fetch_equity_live(y_client, DEFAULT_US_UNIVERSE)
     log_line(f"US Stocks fetched: {len(us_live)}/{len(DEFAULT_US_UNIVERSE)} symbols")
     process_sleeve(
@@ -786,6 +794,7 @@ def run_all_markets_cycle(state: Dict, crypto_interval: str = "1d") -> Dict:
 
     log_line("Fetching HK Stocks live bars...")
     state["sleeves"]["hk"]["source"] = "Yahoo Finance Live (HKEX)"
+    state["sleeves"]["hk"]["pool_size"] = len(DEFAULT_HK_UNIVERSE)
     hk_live = _fetch_equity_live(y_client, DEFAULT_HK_UNIVERSE)
     log_line(f"HK Stocks fetched: {len(hk_live)}/{len(DEFAULT_HK_UNIVERSE)} symbols")
     process_sleeve(
@@ -905,11 +914,20 @@ def format_status_digest_html(state: Dict) -> str:
 
     near = []
     for m_key, label in [("crypto", "币安"), ("us", "美股"), ("hk", "港股")]:
-        rows = sorted(state["sleeves"][m_key].get("scan", []), key=lambda r: abs(r["vs_hi_pct"]))
-        if rows:
-            r = rows[0]
-            name = f"{r['symbol']}({r['label']})" if r["label"] != r["symbol"] else r["symbol"]
-            near.append(f"{label} <code>{name}</code> {r['vs_hi_pct']:+.1f}%")
+        sl = state["sleeves"][m_key]
+        is_bear_short = m_key == "crypto" and (sl.get("regime_info") or {}).get("regime") == "BEAR"
+        scan = sl.get("scan", [])
+        if is_bear_short:
+            rows = sorted(scan, key=lambda r: r.get("vs_lo_pct", 999.0))
+            if rows:
+                r = rows[0]
+                near.append(f"{label} <code>{r['symbol']}</code> 空头20L {r.get('vs_lo_pct', 0.0):+.1f}%")
+        else:
+            rows = sorted(scan, key=lambda r: abs(r["vs_hi_pct"]))
+            if rows:
+                r = rows[0]
+                name = f"{r['symbol']}({r['label']})" if r["label"] != r["symbol"] else r["symbol"]
+                near.append(f"{label} <code>{name}</code> 多头20H {r['vs_hi_pct']:+.1f}%")
     if near:
         lines.append("🎯 <b>最接近突破</b>：" + " ｜ ".join(near))
 
@@ -948,14 +966,23 @@ def format_status_digest(state: Dict) -> str:
     grand_ret = (grand_tot / grand_init - 1.0) * 100.0 if grand_init > 0 else 0.0
     lines.append(f"合计净值: ${grand_tot:.2f} / ${grand_init:.2f} ({grand_ret:+.2f}%)")
 
-    # Top closest breakout candidate per market
+    # Top closest breakout candidate per market (regime-aware)
     near = []
     for m_key, label in [("crypto", "币安"), ("us", "美股"), ("hk", "港股")]:
-        rows = sorted(state["sleeves"][m_key].get("scan", []), key=lambda r: abs(r["vs_hi_pct"]))
-        if rows:
-            r = rows[0]
-            name = f"{r['symbol']}({r['label']})" if r["label"] != r["symbol"] else r["symbol"]
-            near.append(f"{label} {name} 距20H {r['vs_hi_pct']:+.2f}%")
+        sl = state["sleeves"][m_key]
+        is_bear_short = m_key == "crypto" and (sl.get("regime_info") or {}).get("regime") == "BEAR"
+        scan = sl.get("scan", [])
+        if is_bear_short:
+            rows = sorted(scan, key=lambda r: r.get("vs_lo_pct", 999.0))
+            if rows:
+                r = rows[0]
+                near.append(f"{label} {r['symbol']} 空头距20L {r.get('vs_lo_pct', 0.0):+.2f}%")
+        else:
+            rows = sorted(scan, key=lambda r: abs(r["vs_hi_pct"]))
+            if rows:
+                r = rows[0]
+                name = f"{r['symbol']}({r['label']})" if r["label"] != r["symbol"] else r["symbol"]
+                near.append(f"{label} {name} 多头距20H {r['vs_hi_pct']:+.2f}%")
     if near:
         lines.append("最接近突破: " + " | ".join(near))
 

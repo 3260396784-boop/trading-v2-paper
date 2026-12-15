@@ -24,6 +24,7 @@ from typing import Dict, List, Optional, Tuple
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 
 DEFAULT_US_UNIVERSE = [
+    # Core 12
     "NVDA",
     "AAPL",
     "MSFT",
@@ -36,6 +37,20 @@ DEFAULT_US_UNIVERSE = [
     "COIN",
     "QQQ",
     "SPY",
+    # Expanded 13 liquid leaders & high-beta growth (total 25)
+    "AVGO",
+    "NFLX",
+    "ORCL",
+    "CRM",
+    "UBER",
+    "TSM",
+    "ARM",
+    "MSTR",
+    "HOOD",
+    "MU",
+    "CRWD",
+    "SHOP",
+    "IWM",
 ]
 
 DEFAULT_HK_UNIVERSE = [

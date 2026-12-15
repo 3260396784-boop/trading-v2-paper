@@ -133,6 +133,74 @@ class BinancePublicClient:
             return [raw]
         return raw
 
+    def get_dynamic_usdt_universe(
+        self,
+        core_symbols: List[str],
+        max_symbols: int = 36,
+        min_quote_vol_usd: Optional[float] = None,
+        max_24h_range_pct: float = 30.0,
+    ) -> List[str]:
+        """
+        Dynamic breadth pool aligned with user's PDF rules:
+        - USDT pairs with 24h quoteVolume >= $30M on Futures (fapi) or >= $5M on Spot (data-api)
+        - 24h range <= 30%
+        - Excludes all USD stablecoins, $1-pegged coins, fiat/gold-pegged tokens,
+          leveraged tokens, and Binance tokenized US stock/ETF pairs (*BUSDT)
+        - Always retains core_symbols (so BTCUSDT leader is guaranteed)
+        """
+        excluded_bases = {
+            "DAI", "EUR", "EURI", "AEUR", "GBP", "AUD", "BRL", "TRY", "BIDR",
+            "PAXG", "XAUT", "WBTC", "BETH", "WBETH", "STETH", "USTC", "U",
+        }
+        selected = list(core_symbols)
+        seen = set(selected)
+        try:
+            self._ensure_endpoint()
+            if min_quote_vol_usd is None:
+                min_quote_vol_usd = 30_000_000.0 if self.mode == "fapi" else 5_000_000.0
+            tickers = self.get_ticker_24h()
+        except Exception:
+            return selected
+
+        candidates = []
+        for t in tickers:
+            sym = t.get("symbol", "")
+            if not sym.endswith("USDT") or sym in seen:
+                continue
+            base = sym[:-4]
+            if (
+                "USD" in base
+                or base in excluded_bases
+                or base.endswith(("UP", "DOWN", "BULL", "BEAR"))
+            ):
+                continue
+            # Exclude Binance tokenized stock/ETF pairs (*BUSDT like MUB, NVDAB, SOXLB, KORUB)
+            if len(base) >= 3 and base.endswith("B") and base not in {"BNB", "ARB", "CKB", "SHIB", "BGB"}:
+                continue
+            try:
+                qvol = float(t.get("quoteVolume", 0.0))
+                hi = float(t.get("highPrice", 0.0))
+                lo = float(t.get("lowPrice", 0.0))
+                last_px = float(t.get("lastPrice", 0.0))
+            except (TypeError, ValueError):
+                continue
+            if qvol < min_quote_vol_usd or lo <= 0:
+                continue
+            rng_pct = (hi - lo) / lo * 100.0
+            if rng_pct > max_24h_range_pct:
+                continue
+            if 0.985 <= last_px <= 1.015 and rng_pct < 1.0:
+                continue
+            candidates.append((qvol, sym))
+
+        candidates.sort(reverse=True)
+        for _, sym in candidates:
+            if len(selected) >= max_symbols:
+                break
+            selected.append(sym)
+            seen.add(sym)
+        return selected
+
     def get_mark_or_last_price(self, symbol: str) -> Tuple[float, int]:
         """Return (price, timestamp_ms). Uses mark price on fapi, last price on data-api."""
         self._ensure_endpoint()

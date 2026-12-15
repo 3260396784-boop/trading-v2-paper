@@ -129,21 +129,33 @@ def write_rich_dashboard_md(state: Dict, dashboard_md_path: str) -> None:
 
     lines.extend([
         "",
-        "## 3. 20 日突破雷达与财报日历（每池 Top 5）",
+        "## 3. 动态突破雷达与财报日历（按大盘多空自动切 20H/20L，每池 Top 5）",
         "",
-        "| 市场 | 标的 | 现价 | 日波动 ATR% | 20日高点 | 距高点 | 下次财报 | 信号状态 |",
+        "| 市场 | 标的 | 现价 | 日波动 ATR% | 目标通道(20H/20L) | 距触发 | 下次财报 | 信号状态 |",
         "| :--- | :--- | ---: | ---: | ---: | ---: | :---: | :---: |",
     ])
     for m_key in ("crypto", "us", "hk"):
-        rows = sorted(state["sleeves"][m_key].get("scan", []), key=lambda r: abs(r["vs_hi_pct"]))[:5]
+        sl = state["sleeves"][m_key]
+        is_bear_short = m_key == "crypto" and (sl.get("regime_info") or {}).get("regime") == "BEAR"
+        scan = sl.get("scan", [])
+        if is_bear_short:
+            rows = sorted(scan, key=lambda r: r.get("vs_lo_pct", 999.0))[:5]
+        else:
+            rows = sorted(scan, key=lambda r: abs(r["vs_hi_pct"]))[:5]
         for r in rows:
             tag = f"{r['symbol']} ({r['label']})" if r["label"] != r["symbol"] else r["symbol"]
             ern = r.get("earnings_tag", "-")
             sig = r.get("signal", "-")
             sig_disp = f"🔥 **{sig}**" if sig in ("LONG", "SHORT") else (f"🛡️ `{sig}`" if sig != "-" else "·")
+            if is_bear_short:
+                ch_disp = f"20L `{r.get('lo_20', 0.0):.4f}`"
+                dist_disp = f"🔴空 `{r.get('vs_lo_pct', 0.0):+.2f}%`"
+            else:
+                ch_disp = f"20H `{r['hi_20']:.4f}`"
+                dist_disp = f"🟢多 `{r['vs_hi_pct']:+.2f}%`"
             lines.append(
                 f"| `{m_key.upper()}` | **{tag}** | `{r['price']:.4f}` | {r['atr_pct']:.2f}% | "
-                f"`{r['hi_20']:.4f}` | `{r['vs_hi_pct']:+.2f}%` | {ern} | {sig_disp} |"
+                f"{ch_disp} | {dist_disp} | {ern} | {sig_disp} |"
             )
 
     if state.get("recent_reviews"):
@@ -296,7 +308,7 @@ def write_web_console_html(state: Dict, equity_csv: str, trades_csv: str, html_o
   <div id="tab-radar" class="hidden">
     <div class="card">
       <div class="section-h">
-        <span>全市场 38 标的突破雷达</span>
+        <span>全市场动态突破雷达（按大盘多空自动切换 20H/20L）</span>
         <div class="filter-row">
           <button class="fbtn active" onclick="renderRadar('all', this)">全部</button>
           <button class="fbtn" onclick="renderRadar('crypto', this)">币安</button>
@@ -305,7 +317,7 @@ def write_web_console_html(state: Dict, equity_csv: str, trades_csv: str, html_o
         </div>
       </div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>市场</th><th>标的</th><th>现价</th><th>ATR%</th><th>20日高点</th><th>突破进度</th><th>下次财报</th><th>信号</th></tr></thead>
+        <thead><tr><th>市场</th><th>标的</th><th>现价</th><th>ATR%</th><th>目标通道(20H/20L)</th><th>触发进度</th><th>下次财报</th><th>信号</th></tr></thead>
         <tbody id="radarBody"></tbody>
       </table></div>
     </div>
@@ -459,18 +471,34 @@ function renderRadar(filter, btn) {{
     btn.classList.add('active');
   }}
   const markets = filter === 'all' ? ['crypto','us','hk'] : [filter];
+  const cryptoBear = (S.sleeves.crypto.regime_info || {{}}).regime === 'BEAR';
   const rows = [];
   markets.forEach(m => {{
-    (S.sleeves[m].scan || []).forEach(r => rows.push({{...r, market: m}}));
+    (S.sleeves[m].scan || []).forEach(r => {{
+      const useLow = (m === 'crypto' && cryptoBear);
+      const targetPx = useLow ? (r.lo_20 || r.hi_20) : r.hi_20;
+      const dist = useLow ? (r.vs_lo_pct ?? r.vs_hi_pct) : r.vs_hi_pct;
+      rows.push({{...r, market: m, useLow, targetPx, dist}});
+    }});
   }});
-  rows.sort((a,b) => Math.abs(a.vs_hi_pct) - Math.abs(b.vs_hi_pct));
+  rows.sort((a,b) => Math.abs(a.dist) - Math.abs(b.dist));
   document.getElementById('radarBody').innerHTML = rows.map(r => {{
-    const pct = Math.max(4, Math.min(100, 100 + r.vs_hi_pct * 3.3));
-    const barColor = r.vs_hi_pct >= 0 ? '#10b981' : (r.vs_hi_pct > -5 ? '#f59e0b' : '#3b82f6');
+    let pct, barColor, chLabel, distTxt;
+    if (r.useLow) {{
+      pct = Math.max(4, Math.min(100, 100 - r.dist * 3.3));
+      barColor = r.dist <= 0 ? '#ef4444' : (r.dist < 5 ? '#f59e0b' : '#3b82f6');
+      chLabel = `20L ${{r.targetPx.toFixed(4)}}`;
+      distTxt = `🔴空 ${{r.dist>=0?'+':''}}${{r.dist.toFixed(2)}}%`;
+    }} else {{
+      pct = Math.max(4, Math.min(100, 100 + r.dist * 3.3));
+      barColor = r.dist >= 0 ? '#10b981' : (r.dist > -5 ? '#f59e0b' : '#3b82f6');
+      chLabel = `20H ${{r.targetPx.toFixed(4)}}`;
+      distTxt = `🟢多 ${{r.dist>=0?'+':''}}${{r.dist.toFixed(2)}}%`;
+    }}
     const name = r.label !== r.symbol ? `${{r.symbol}} (${{r.label}})` : r.symbol;
     const sig = r.signal || '-';
     let sigBadge = '<span style="color:var(--muted)">·</span>';
-    if (sig === 'LONG' || sig === 'SHORT') sigBadge = `<span class="badge b-green">${{sig}}</span>`;
+    if (sig === 'LONG' || sig === 'SHORT' || sig.includes('共振')) sigBadge = `<span class="badge b-green">${{sig}}</span>`;
     else if (sig !== '-') sigBadge = `<span class="badge b-amber">${{sig}}</span>`;
     const ern = r.earnings_tag || '-';
     const ernHtml = ern.startsWith('⚠️') ? `<span class="badge b-red">${{ern}}</span>` : `<span class="meta">${{ern}}</span>`;
@@ -479,8 +507,8 @@ function renderRadar(filter, btn) {{
       <td class="mono"><b>${{name}}</b></td>
       <td class="mono">${{r.price.toFixed(4)}}</td>
       <td class="mono">${{r.atr_pct.toFixed(2)}}%</td>
-      <td class="mono">${{r.hi_20.toFixed(4)}}</td>
-      <td class="mono"><span class="bar-bg"><span class="bar-fg" style="width:${{pct}}%;background:${{barColor}};"></span></span>${{r.vs_hi_pct>=0?'+':''}}${{r.vs_hi_pct.toFixed(2)}}%</td>
+      <td class="mono">${{chLabel}}</td>
+      <td class="mono"><span class="bar-bg"><span class="bar-fg" style="width:${{pct}}%;background:${{barColor}};"></span></span>${{distTxt}}</td>
       <td>${{ernHtml}}</td>
       <td>${{sigBadge}}</td>
     </tr>`;
