@@ -1016,9 +1016,9 @@ def main():
                 html_body=format_status_digest_html(state),
             )
             log_line("Sent manual Telegram/Webhook status digest.")
-        elif now_utc.hour == 0 and state.get("last_daily_digest_day") != today_utc:
+        elif now_utc.hour >= 0 and state.get("last_daily_digest_day") != today_utc:
             send_notification(
-                "🌅 Paper #6 早 8 点三市场日报",
+                "🌅 Paper #6 每日三市场早报",
                 format_status_digest(state),
                 html_body=format_status_digest_html(state),
             )
