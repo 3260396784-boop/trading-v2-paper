@@ -1,11 +1,15 @@
 """
-Visual Dashboard Generator for Dual-Track Trading Console (v2.0):
+Visual Dashboard Generator for Dual-Track Trading & Market Intel Console (v3.0):
 1. Upgraded rich Markdown dashboard -> state/DASHBOARD.md (Track 1 daily trend)
-2. Self-contained Dark-Mode 6-Tab Dual-Engine Web Console -> docs/index.html
-   - Track 1: Exp #46 Combo C + RiskGuard (Binance 5x L/S + US 1x Long + HK Obs)
-   - Track 2: Muse #6 Counter-Limit vs #4 Signal Source (Frozen Spec)
-   - Radar & 14-day Earnings Banner, Unified Trade Reviews, Stage 1 Manual Calculator
-     + localStorage Trade Ledger w/ CSV export, and Risk & System Health diagnostics.
+2. Self-contained Dark-Mode 8-Tab Pro Web Console -> docs/index.html
+   - Tab 1: Track 1 Daily Trend (#46 Combo C + RiskGuard)
+   - Tab 2: Track 2 Muse #6 Counter-Limit vs #4 Signal Source (Frozen Spec)
+   - Tab 3: TradingView-style Live Market Terminal (Ticker Tape + Advanced Chart + Watchlist + TA Gauge)
+   - Tab 4: WallstreetCN-style Market Intel (US Core Macro Spotlight: NFP/CPI/PCE/FOMC + 7x24 News + Macro & Earnings Calendar)
+   - Tab 5: Dynamic Breakout Radar & Earnings Banner
+   - Tab 6: Unified Trade Reviews & Ledger
+   - Tab 7: Stage 1 Manual Calculator & localStorage Trade Ledger w/ CSV Export
+   - Tab 8: Risk & System Health Diagnostics
 """
 
 import csv
@@ -126,6 +130,19 @@ def _load_sim46_bundle(state_dir: str) -> Dict:
         "metrics": metrics,
         "trades": all_trades[-80:][::-1],
     }
+
+
+def _load_market_intel(state_dir: str) -> Dict:
+    intel_path = os.path.join(state_dir, "market_intel.json")
+    if not os.path.exists(intel_path):
+        return {"available": False, "updated_at": "", "lives": [], "macro_events": [], "us_core_spotlight": [], "earnings": []}
+    try:
+        with open(intel_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        data["available"] = True
+        return data
+    except Exception:
+        return {"available": False, "updated_at": "", "lives": [], "macro_events": [], "us_core_spotlight": [], "earnings": []}
 
 
 def write_rich_dashboard_md(state: Dict, dashboard_md_path: str) -> None:
@@ -260,7 +277,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Paper #6 双轨交易控制台 v2.0 — 日线主线 + Muse #6 反向限价</title>
+<title>Paper #6 量化与行情情报终端 v3.0 — 双轨策略 · TradingView · 华尔街见闻</title>
 <style>
   :root {
     --bg: #070b12;
@@ -281,7 +298,6 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     --blue-bg: rgba(59, 130, 246, 0.15);
     --purple: #a855f7;
     --purple-bg: rgba(168, 85, 247, 0.15);
-    --cyan: #06b6d4;
   }
   * { box-sizing: border-box; }
   body {
@@ -291,41 +307,43 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     line-height: 1.5;
   }
-  .wrap { max-width: 1260px; margin: 0 auto; padding: 18px 16px 56px; }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 16px 16px 56px; }
   .topbar {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
   }
   .title { font-size: 20px; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; letter-spacing: -0.01em; }
   .pill {
     font-size: 11px; padding: 3px 9px; border-radius: 999px; font-weight: 700;
     background: var(--blue-bg); color: #93c5fd; border: 1px solid rgba(59,130,246,.32);
   }
-  .pill-amber {
-    background: var(--amber-bg); color: #fcd34d; border-color: rgba(245,158,11,.35);
-  }
+  .pill-amber { background: var(--amber-bg); color: #fcd34d; border-color: rgba(245,158,11,.35); }
+  .pill-green { background: var(--green-bg); color: #6ee7b7; border-color: rgba(16,185,129,.35); }
   .meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .tabs {
-    display: flex; gap: 8px; overflow-x: auto; margin-bottom: 18px; padding-bottom: 4px;
+    display: flex; gap: 7px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 4px;
     scrollbar-width: thin;
   }
   .tab {
     cursor: pointer; border: 1px solid var(--border); background: var(--panel); color: var(--muted);
-    padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; white-space: nowrap;
+    padding: 8px 13px; border-radius: 10px; font-size: 13px; font-weight: 600; white-space: nowrap;
     transition: all .15s;
   }
   .tab:hover { border-color: var(--border-hi); color: var(--text); }
-  .tab.active { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; border-color: #3b82f6; box-shadow: 0 4px 14px rgba(37,99,235,.28); }
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 16px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .tab.active {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
+    border-color: #3b82f6; box-shadow: 0 4px 14px rgba(37,99,235,.28);
+  }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 13px; margin-bottom: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 13px; margin-bottom: 16px; }
   .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 16px; }
   .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 15px;
   }
   .card-hi { border-color: rgba(59,130,246,.55); background: linear-gradient(180deg, rgba(37,99,235,.08), var(--panel)); }
   .card-amber { border-color: rgba(245,158,11,.45); background: linear-gradient(180deg, rgba(245,158,11,.07), var(--panel)); }
   .card-title { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .big { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .big { font-size: 25px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
   .sub { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .b-green { background: var(--green-bg); color: var(--green); }
@@ -338,10 +356,15 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   .tbl-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  td { padding: 10px; border-bottom: 1px solid rgba(30,41,59,.7); white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid rgba(30,41,59,.7); white-space: nowrap; }
   tr:hover td { background: rgba(255,255,255,.025); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  .bar-bg { width: 92px; height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .sym-link {
+    cursor: pointer; color: #93c5fd; font-weight: 700; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .sym-link:hover { color: #fff; text-decoration: underline; }
+  .bar-bg { width: 88px; height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
   .bar-fg { height: 100%; border-radius: 999px; }
   .prog-track { width: 100%; height: 9px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 8px; }
   .prog-fill { height: 100%; border-radius: 999px; transition: width .25s ease; }
@@ -354,13 +377,13 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
   label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   input, select {
-    width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border-hi);
+    width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-hi);
     background: var(--panel-2); color: var(--text); font-size: 13px; font-family: inherit;
   }
   input:focus, select:focus { outline: none; border-color: var(--blue); }
   .btn {
     cursor: pointer; border: 1px solid var(--border-hi); background: var(--panel-2); color: var(--text);
-    padding: 8px 13px; border-radius: 8px; font-size: 12px; font-weight: 600; transition: all .15s;
+    padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; transition: all .15s;
   }
   .btn:hover { background: var(--panel-3); }
   .btn-primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
@@ -391,11 +414,90 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
   }
   .fbtn.active { background: #2563eb; color: #fff; border-color: #3b82f6; }
-  .search-input { width: 190px; padding: 5px 10px; font-size: 12px; }
+  .search-input { width: 185px; padding: 5px 10px; font-size: 12px; }
   .kv-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(30,41,59,.65); font-size: 13px; }
   .kv-row:last-child { border-bottom: none; }
   .event-list { max-height: 220px; overflow-y: auto; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; }
   .event-item { padding: 5px 0; border-bottom: 1px dashed rgba(51,65,85,.6); }
+
+  /* TradingView Terminal Layout */
+  .tv-shell {
+    display: grid; grid-template-columns: minmax(0, 1fr) 315px; gap: 14px; align-items: start;
+  }
+  @media (max-width: 980px) {
+    .tv-shell { grid-template-columns: 1fr; }
+  }
+  .tv-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 10px;
+  }
+  .tv-chart-wrap {
+    width: 100%; height: 600px; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border-hi); background: #0b0f17;
+  }
+  .tv-ctx-bar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 8px 12px; border-radius: 10px; background: var(--panel-2);
+    border: 1px solid var(--border); margin-bottom: 10px; font-size: 12px;
+  }
+  .wl-list { max-height: 550px; overflow-y: auto; margin-top: 8px; }
+  .wl-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: 9px; cursor: pointer; border: 1px solid transparent;
+    transition: background .12s;
+  }
+  .wl-item:hover { background: var(--panel-2); border-color: var(--border); }
+  .wl-item.active { background: rgba(37,99,235,.18); border-color: rgba(59,130,246,.5); }
+  .wl-sym { font-weight: 700; font-size: 13px; }
+  .wl-sub { font-size: 11px; color: var(--muted); }
+  .wl-px { text-align: right; font-variant-numeric: tabular-nums; }
+  .tv-ticker-wrap {
+    margin-bottom: 12px; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border); background: var(--panel); min-height: 46px;
+  }
+
+  /* WallstreetCN Intel Layout */
+  .wscn-spotlight {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; margin-bottom: 16px;
+  }
+  .spot-card {
+    background: linear-gradient(180deg, rgba(239,68,68,.09), var(--panel));
+    border: 1px solid rgba(239,68,68,.32); border-radius: 13px; padding: 13px 14px;
+  }
+  .spot-card.med {
+    background: linear-gradient(180deg, rgba(245,158,11,.08), var(--panel));
+    border-color: rgba(245,158,11,.32);
+  }
+  .spot-title { font-size: 13px; font-weight: 700; margin: 6px 0 4px; color: #f8fafc; }
+  .spot-cd { font-size: 18px; font-weight: 800; color: #fbbf24; font-variant-numeric: tabular-nums; margin: 4px 0; }
+  .wscn-grid {
+    display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 56%); gap: 14px; align-items: start;
+  }
+  @media (max-width: 980px) {
+    .wscn-grid { grid-template-columns: 1fr; }
+  }
+  .news-stream { max-height: 920px; overflow-y: auto; padding-right: 4px; }
+  .news-item {
+    position: relative; padding: 11px 12px 11px 18px; border-left: 2px solid var(--border-hi);
+    margin-left: 6px; margin-bottom: 10px; background: var(--panel-2); border-radius: 0 10px 10px 0;
+  }
+  .news-item.imp {
+    border-left-color: #ef4444; background: rgba(239,68,68,.08);
+  }
+  .news-item::before {
+    content: ""; position: absolute; left: -6px; top: 15px; width: 10px; height: 10px;
+    border-radius: 50%; background: #475569; border: 2px solid var(--bg);
+  }
+  .news-item.imp::before { background: #ef4444; box-shadow: 0 0 8px rgba(239,68,68,.7); }
+  .news-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px; font-size: 11px; color: var(--muted); }
+  .news-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; color: #f1f5f9; }
+  .news-item.imp .news-title, .news-item.imp .news-body-hl { color: #fca5a5; }
+  .news-body { font-size: 12.5px; color: #cbd5e1; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+  .macro-scroll { max-height: 430px; overflow-y: auto; }
+  .earn-scroll { max-height: 410px; overflow-y: auto; }
+  .stars-4 { color: #ef4444; font-weight: 800; }
+  .stars-3 { color: #f59e0b; font-weight: 700; }
+  .stars-2 { color: #94a3b8; }
 </style>
 </head>
 <body>
@@ -403,9 +505,10 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   <div class="topbar">
     <div>
       <div class="title">
-        📊 Paper #6 双轨交易控制台
-        <span class="pill">1号路 · 日线 #46C</span>
-        <span class="pill pill-amber">2号路 · Muse #6 反向限价</span>
+        📊 Paper #6 量化与行情情报终端
+        <span class="pill">1号路·日线 #46C</span>
+        <span class="pill pill-amber">2号路·Muse #6</span>
+        <span class="pill pill-green">TradingView · 华尔街见闻</span>
       </div>
       <div class="meta" id="metaLine">加载中...</div>
     </div>
@@ -413,12 +516,14 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   </div>
 
   <div class="tabs">
-    <button class="tab active" onclick="switchTab('track1', this)">📈 1号路·日线趋势 (#46C)</button>
-    <button class="tab" onclick="switchTab('track2', this)">⚡ 2号路·Muse #6 反向限价</button>
-    <button class="tab" onclick="switchTab('radar', this)">🎯 动态突破雷达 & 财报</button>
-    <button class="tab" onclick="switchTab('reviews', this)">📝 逐笔复盘 & 成交流水</button>
-    <button class="tab" onclick="switchTab('copilot', this)">🧮 Stage 1 计算器 & 手动台账</button>
-    <button class="tab" onclick="switchTab('health', this)">🛡️ 风控与系统体检</button>
+    <button class="tab active" id="tabBtn-track1" onclick="switchTab('track1', this)">📈 1号路·日线趋势</button>
+    <button class="tab" id="tabBtn-track2" onclick="switchTab('track2', this)">⚡ 2号路·Muse #6</button>
+    <button class="tab" id="tabBtn-tv" onclick="switchTab('tv', this)">📺 行情终端 (TradingView)</button>
+    <button class="tab" id="tabBtn-intel" onclick="switchTab('intel', this)">📰 华尔街见闻 · 财报与宏观</button>
+    <button class="tab" id="tabBtn-radar" onclick="switchTab('radar', this)">🎯 动态突破雷达</button>
+    <button class="tab" id="tabBtn-reviews" onclick="switchTab('reviews', this)">📝 逐笔复盘 & 流水</button>
+    <button class="tab" id="tabBtn-copilot" onclick="switchTab('copilot', this)">🧮 Stage 1 计算器 & 台账</button>
+    <button class="tab" id="tabBtn-health" onclick="switchTab('health', this)">🛡️ 风控与体检</button>
   </div>
 
   <!-- TAB 1: Track 1 Daily Trend (#46 Combo C) -->
@@ -426,7 +531,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     <div class="grid-4" id="kpiCards"></div>
     <div class="card" style="margin-bottom:16px;">
       <div class="section-h">
-        <span>1号路在途持仓明细（带保本锁利识别）</span>
+        <span>1号路在途持仓明细（点击标的直跳 TradingView 看K线）</span>
         <span class="meta" id="posCountMeta"></span>
       </div>
       <div class="tbl-wrap"><table>
@@ -454,12 +559,133 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     <div id="sim6Container"></div>
   </div>
 
-  <!-- TAB 3: Breakout Radar & Earnings -->
+  <!-- TAB 3: TradingView Pro Market Terminal -->
+  <div id="tab-tv" class="hidden">
+    <div class="tv-ticker-wrap" id="tvTickerMount"></div>
+    <div class="tv-shell">
+      <div>
+        <div class="card" style="padding:12px;">
+          <div class="tv-toolbar">
+            <div class="filter-row">
+              <input id="tvCustomSym" class="search-input" style="width:220px;" placeholder="输入任意代码 如 NVDA / SOLUSDT / XAUUSD" onkeydown="if(event.key==='Enter') loadCustomTvSymbol()" />
+              <button class="btn btn-primary" onclick="loadCustomTvSymbol()">加载 K 线</button>
+              <span class="badge b-blue" id="tvActiveLabel">BINANCE:BTCUSDT.P</span>
+            </div>
+            <div class="filter-row" id="tvTfBtns">
+              <button class="fbtn" onclick="setTvInterval('15', this)">15m</button>
+              <button class="fbtn" onclick="setTvInterval('60', this)">1h</button>
+              <button class="fbtn" onclick="setTvInterval('240', this)">4h</button>
+              <button class="fbtn active" onclick="setTvInterval('D', this)">日线 1D</button>
+              <button class="fbtn" onclick="setTvInterval('W', this)">周线 1W</button>
+            </div>
+          </div>
+          <div class="tv-ctx-bar" id="tvStrategyCtx">选择右侧自选标的，可叠加显示系统 20H/20L 通道、ATR% 与在途止损位。</div>
+          <div class="tv-chart-wrap" id="tvChartContainer"></div>
+        </div>
+        <div class="card" style="margin-top:14px;padding:12px;">
+          <div class="section-h" style="margin-bottom:8px;">
+            <span>📐 当前标的多指标技术评级（TradingView 实时震荡/均线仪表盘）</span>
+            <span class="meta">随上方主图切换自动同步</span>
+          </div>
+          <div id="tvTaContainer" style="min-height:360px;"></div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:12px;">
+        <div class="section-h" style="margin-bottom:8px;"><span>📋 自选行情列表</span><span class="meta">点击切换主图</span></div>
+        <div class="filter-row" style="margin-bottom:8px;" id="wlTabs">
+          <button class="fbtn active" onclick="setWatchlistCat('active', this)">🔥 持仓/挂单</button>
+          <button class="fbtn" onclick="setWatchlistCat('crypto', this)">🟡 币安</button>
+          <button class="fbtn" onclick="setWatchlistCat('us', this)">🔵 美股</button>
+          <button class="fbtn" onclick="setWatchlistCat('hk', this)">🟣 港股</button>
+          <button class="fbtn" onclick="setWatchlistCat('macro', this)">🌍 宏观</button>
+        </div>
+        <input id="wlSearch" class="search-input" style="width:100%;" placeholder="🔍 过滤自选标的..." oninput="renderWatchlist()" />
+        <div class="wl-list" id="wlList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: WallstreetCN Market Intelligence (Macro + 7x24 News + Earnings) -->
+  <div id="tab-intel" class="hidden">
+    <div class="card" style="margin-bottom:14px;padding:13px 15px;">
+      <div class="section-h" style="margin-bottom:10px;">
+        <span>🇺🇸 美国核心重磅数据倒计时（非农 NFP / CPI / 核心 PCE / 美联储 FOMC / 零售 / PMI）</span>
+        <span class="meta" id="intelUpdatedMeta">加载中...</span>
+      </div>
+      <div class="wscn-spotlight" id="usSpotlightGrid"></div>
+    </div>
+
+    <div class="wscn-grid">
+      <!-- Left: 7x24 WallstreetCN Live Newsflash -->
+      <div class="card">
+        <div class="section-h">
+          <span>⚡ 7×24 全球实时快讯（华尔街见闻）</span>
+          <button class="btn btn-sm btn-primary" id="btnRefreshLive" onclick="fetchBrowserLiveWscn()">🔄 实时刷新</button>
+        </div>
+        <div class="filter-row" style="margin-bottom:10px;">
+          <button class="fbtn active" onclick="setNewsFilter('all', this)">全部</button>
+          <button class="fbtn" onclick="setNewsFilter('imp', this)">🔴 仅看重磅</button>
+          <button class="fbtn" onclick="setNewsFilter('宏观', this)">🌐 宏观</button>
+          <button class="fbtn" onclick="setNewsFilter('美股', this)">🇺🇸 美股</button>
+          <button class="fbtn" onclick="setNewsFilter('加密', this)">🪙 加密</button>
+          <input id="newsSearch" class="search-input" style="width:140px;" placeholder="🔍 搜关键词..." oninput="renderNewsStream()" />
+        </div>
+        <div class="meta" id="liveRefreshMsg" style="margin-bottom:8px;"></div>
+        <div class="news-stream" id="newsStream"></div>
+      </div>
+
+      <!-- Right: Macro Economic Calendar + Earnings Calendar -->
+      <div>
+        <div class="card" style="margin-bottom:14px;">
+          <div class="section-h">
+            <span>📅 全球重磅宏观经济日历（北京时间）</span>
+            <button class="btn btn-sm" id="btnToggleTvCal" onclick="toggleTvEconCalendar()">📊 切换 TradingView 实时日历</button>
+          </div>
+          <div id="wscnMacroPane">
+            <div class="filter-row" style="margin-bottom:10px;">
+              <button class="fbtn active" id="mImpBtn" onclick="toggleMacroHighOnly(this)">🔥 仅看重磅 (≥3★)</button>
+              <button class="fbtn active" onclick="setMacroCountry('US', this)">🇺🇸 美国</button>
+              <button class="fbtn" onclick="setMacroCountry('CN', this)">🇨🇳 中国</button>
+              <button class="fbtn" onclick="setMacroCountry('ALL', this)">🌍 全球</button>
+              <input id="macroSearch" class="search-input" style="width:140px;" placeholder="🔍 搜非农/CPI/PCE..." oninput="renderMacroCalendar()" />
+            </div>
+            <div class="tbl-wrap macro-scroll"><table>
+              <thead><tr><th>时间 (北京)</th><th>国家</th><th>星级</th><th>事件 / 指标</th><th>前值</th><th>预期</th><th>今值</th></tr></thead>
+              <tbody id="macroBody"></tbody>
+            </table></div>
+          </div>
+          <div id="tvMacroPane" class="hidden" style="min-height:460px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-h">
+            <span>📊 美股 & 港股重点财报日历（含策略 ≤3 天避雷预警）</span>
+            <span class="meta" id="earnCountMeta"></span>
+          </div>
+          <div class="filter-row" style="margin-bottom:10px;">
+            <button class="fbtn active" onclick="setEarnFilter('all', this)">全部</button>
+            <button class="fbtn" onclick="setEarnFilter('US', this)">🇺🇸 美股</button>
+            <button class="fbtn" onclick="setEarnFilter('HK', this)">🇭🇰 港股</button>
+            <button class="fbtn" onclick="setEarnFilter('soon', this)">⚠️ 30天内</button>
+            <button class="fbtn" onclick="setEarnFilter('pool', this)">📌 仅池内</button>
+            <input id="earnSearch" class="search-input" style="width:130px;" placeholder="🔍 搜代码/公司..." oninput="renderEarningsCalendar()" />
+          </div>
+          <div class="tbl-wrap earn-scroll"><table>
+            <thead><tr><th>财报日期</th><th>倒计时</th><th>标的</th><th>时段</th><th>预期 EPS</th><th>去年同期</th><th>风控</th><th>K线</th></tr></thead>
+            <tbody id="earnBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 5: Breakout Radar & Earnings -->
   <div id="tab-radar" class="hidden">
     <div id="earningsBanner"></div>
     <div class="card">
       <div class="section-h">
-        <span>全市场动态突破雷达（按大盘多空自动切换 20H/20L）</span>
+        <span>全市场动态突破雷达（点击标的直接看 TradingView K线）</span>
         <div class="filter-row">
           <input id="radarSearch" class="search-input" placeholder="🔍 搜索代码或名称..." oninput="renderRadar()" />
           <button class="fbtn active" onclick="setRadarMarket('all', this)">全部</button>
@@ -475,7 +701,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 4: Unified Trade Reviews & Ledger -->
+  <!-- TAB 6: Unified Trade Reviews & Ledger -->
   <div id="tab-reviews" class="hidden">
     <div class="card" style="margin-bottom:16px;">
       <div class="section-h">
@@ -501,7 +727,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 5: Stage 1 Manual Calculator & localStorage Ledger -->
+  <!-- TAB 7: Stage 1 Manual Calculator & localStorage Ledger -->
   <div id="tab-copilot" class="hidden">
     <div class="card" style="margin-bottom:16px;">
       <div class="section-h">
@@ -537,7 +763,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 6: Risk & System Health -->
+  <!-- TAB 8: Risk & System Health -->
   <div id="tab-health" class="hidden">
     <div id="healthContainer"></div>
   </div>
@@ -548,11 +774,28 @@ window.__PAPER_DATA__ = __PAPER_DATA_JSON__;
 const D = window.__PAPER_DATA__;
 const S = D.state;
 const SIM = D.sim46 || { available: false };
+const INTEL = D.market_intel || { available: false, lives: [], macro_events: [], us_core_spotlight: [], earnings: [] };
 
 let currentRadarMarket = 'all';
 let currentReviewFilter = 'all';
 let currentEqSeries = 'total';
 let lastCalcPlan = null;
+
+// TradingView terminal state
+let tvBootstrapped = false;
+let tvScriptLoaded = false;
+let tvCurrentSym = 'BINANCE:BTCUSDT.P';
+let tvCurrentRawSym = 'BTCUSDT';
+let tvCurrentInterval = 'D';
+let currentWlCat = 'active';
+
+// WallstreetCN intel state
+let liveNewsItems = (INTEL.lives || []).slice();
+let currentNewsFilter = 'all';
+let macroHighOnly = true;
+let macroCountry = 'US';
+let tvCalMounted = false;
+let currentEarnFilter = 'all';
 
 function esc(str) {
   return String(str == null ? '' : str)
@@ -573,23 +816,72 @@ function fmtPx(v) {
   return n.toFixed(5);
 }
 
+// Convert internal symbol -> TradingView symbol
+function toTvSymbol(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (!s) return 'BINANCE:BTCUSDT.P';
+  if (s.includes(':')) return s;
+  if (s === 'XAUUSDT' || s === 'XAUUSD') return 'OANDA:XAUUSD';
+  if (s === 'XAGUSDT' || s === 'XAGUSD') return 'OANDA:XAGUSD';
+  if (s === 'DXY') return 'TVC:DXY';
+  if (s === 'US10Y') return 'TVC:US10Y';
+  if (s === 'SPX') return 'SP:SPX';
+  if (s === 'NDX') return 'NASDAQ:NDX';
+  if (s === 'HSI') return 'HSI:HSI';
+  if (s.endsWith('USDT')) return `BINANCE:${s}.P`;
+  if (s.endsWith('.HK')) {
+    const code = parseInt(s.replace('.HK', ''), 10);
+    return `HKEX:${isNaN(code) ? s.replace('.HK', '') : code}`;
+  }
+  const amex = new Set(['SPY', 'IWM', 'GLD', 'SLV', 'TLT']);
+  const nyse = new Set(['ORCL', 'CRM', 'UBER', 'TSM', 'SHOP', 'JPM', 'GS', 'WFC', 'BAC', 'C', 'MS', 'BLK', 'UNH', 'JNJ', 'PG', 'LLY', 'BABA', 'WMT', 'V', 'MA', 'XOM', 'CVX', 'IBM', 'GE', 'CAT']);
+  if (amex.has(s)) return `AMEX:${s}`;
+  if (nyse.has(s)) return `NYSE:${s}`;
+  return `NASDAQ:${s}`;
+}
+
 function switchTab(id, btn) {
-  ['track1','track2','radar','reviews','copilot','health'].forEach(t => {
+  ['track1','track2','tv','intel','radar','reviews','copilot','health'].forEach(t => {
     document.getElementById('tab-' + t).classList.add('hidden');
   });
   document.getElementById('tab-' + id).classList.remove('hidden');
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
+  if (btn) btn.classList.add('active');
+  else {
+    const b = document.getElementById('tabBtn-' + id);
+    if (b) b.classList.add('active');
+  }
+  if (id === 'tv') {
+    bootstrapTradingView();
+  }
+}
+
+function openChart(rawSym) {
+  tvCurrentRawSym = String(rawSym || 'BTCUSDT').trim().toUpperCase();
+  tvCurrentSym = toTvSymbol(tvCurrentRawSym);
+  switchTab('tv');
+  if (tvBootstrapped) {
+    mountTvChart(tvCurrentSym, tvCurrentInterval);
+    mountTvTaGauge(tvCurrentSym);
+    renderTvStrategyCtx(tvCurrentRawSym);
+    renderWatchlist();
+  }
 }
 
 function renderHeader() {
   const simInfo = SIM.available && SIM.state
-    ? ` ｜ 2号路 Muse #6 轮次 #${SIM.state.cycles} (${SIM.state.last_updated})`
-    : ' ｜ 2号路待首次云端运行';
+    ? ` ｜ 2号路 Muse #6 #${SIM.state.cycles} (${SIM.state.last_updated})`
+    : '';
+  const intelInfo = INTEL.available && INTEL.updated_at
+    ? ` ｜ 情报库更新 ${INTEL.updated_at}`
+    : '';
   document.getElementById('metaLine').textContent =
-    `1号路 轮次 #${S.cycles} (${S.last_updated})${simInfo}`;
+    `1号路 #${S.cycles} (${S.last_updated})${simInfo}${intelInfo}`;
 }
 
+// =============================================================================
+// TAB 1: Track 1 Daily Trend (#46C)
+// =============================================================================
 function renderTrack1() {
   const defs = [
     ['crypto', '🟡 币安加密 (5x多空)', '实盘候选'],
@@ -657,7 +949,7 @@ function renderTrack1() {
         : '<span class="badge b-blue">在途跟踪</span>';
       pRows.push(`<tr>
         <td><span class="badge b-gray">${k.toUpperCase()}</span></td>
-        <td class="mono"><b>${esc(p.symbol)}</b></td>
+        <td class="mono"><span class="sym-link" onclick="openChart('${esc(p.symbol)}')">📈 ${esc(p.symbol)}</span></td>
         <td><span class="badge ${p.side === 'LONG' ? 'b-green' : 'b-red'}">${p.side}</span></td>
         <td class="mono">${fmtPx(p.entry_price)}</td>
         <td class="mono">${fmtPx(p.last_price)}</td>
@@ -735,6 +1027,9 @@ function renderEquityChart(seriesKey, btn) {
   </svg>`;
 }
 
+// =============================================================================
+// TAB 2: Track 2 Muse #6 Counter-Limit Benchmark
+// =============================================================================
 function renderTrack2() {
   const el = document.getElementById('sim6Container');
   if (!SIM.available || !SIM.state) {
@@ -753,7 +1048,6 @@ function renderTrack2() {
   const eq4 = (s4.equity_curve && s4.equity_curve.length) ? s4.equity_curve[s4.equity_curve.length - 1].eq : (s4.cash || 1400);
   const progPct = Math.min(100, Math.round((m.closed_sample / m.target_trades) * 100));
 
-  // Countdown days to 2027-01-04
   const deadlineMs = Date.parse('2027-01-04T23:59:59+08:00');
   const daysLeft = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 86400000));
   const btcBadge = bctx.trend === 'UP'
@@ -767,12 +1061,11 @@ function renderTrack2() {
     ? '<span class="badge b-gray">待积累样本</span>'
     : (wrGood ? '<span class="badge b-green">高于 58.6% 平衡线</span>' : '<span class="badge b-red">低于 58.6% 平衡线</span>');
 
-  // Pending limit orders
   const nowSec = Math.floor(Date.now() / 1000);
   const pendRows = (s6.pending_orders || []).map(o => {
     const remMin = Math.max(0, Math.round(((o.expires_epoch || 0) - nowSec) / 60));
     return `<tr>
-      <td class="mono"><b>${esc(o.symbol)}</b></td>
+      <td class="mono"><span class="sym-link" onclick="openChart('${esc(o.symbol)}')">📈 ${esc(o.symbol)}</span></td>
       <td><span class="badge ${o.side === 'LONG' ? 'b-green' : 'b-red'}">反向 ${o.side}</span></td>
       <td class="mono"><b>${fmtPx(o.limit)}</b></td>
       <td class="mono">${fmtPx(o.signal_entry)}</td>
@@ -782,14 +1075,13 @@ function renderTrack2() {
     </tr>`;
   });
 
-  // Active positions across #6 and #4
   const posRows = [];
   Object.values(s6.positions || {}).forEach(p => {
     const mult = p.side === 'LONG' ? 1 : -1;
     const upnl = p.entry > 0 ? p.notional * mult * (p.last_price - p.entry) / p.entry : 0;
     posRows.push(`<tr>
       <td><span class="badge b-amber">#6 反向限价</span></td>
-      <td class="mono"><b>${esc(p.symbol)}</b></td>
+      <td class="mono"><span class="sym-link" onclick="openChart('${esc(p.symbol)}')">📈 ${esc(p.symbol)}</span></td>
       <td><span class="badge ${p.side === 'LONG' ? 'b-green' : 'b-red'}">${p.side}</span></td>
       <td class="mono">${fmtPx(p.entry)}</td>
       <td class="mono">${fmtPx(p.last_price)}</td>
@@ -805,7 +1097,7 @@ function renderTrack2() {
     const upnl = p.entry > 0 ? p.notional * mult * (p.last_price - p.entry) / p.entry : 0;
     posRows.push(`<tr>
       <td><span class="badge b-blue">#4 信号源</span></td>
-      <td class="mono"><b>${esc(p.symbol)}</b></td>
+      <td class="mono"><span class="sym-link" onclick="openChart('${esc(p.symbol)}')">📈 ${esc(p.symbol)}</span></td>
       <td><span class="badge ${p.side === 'LONG' ? 'b-green' : 'b-red'}">${p.side}</span></td>
       <td class="mono">${fmtPx(p.entry)}</td>
       <td class="mono">${fmtPx(p.last_price)}</td>
@@ -896,6 +1188,535 @@ function renderTrack2() {
   `;
 }
 
+// =============================================================================
+// TAB 3: TradingView-style Live Market Terminal
+// =============================================================================
+function buildWatchlistItems(cat) {
+  const items = [];
+  if (cat === 'active') {
+    ['crypto','us','hk'].forEach(mk => {
+      Object.values(S.sleeves[mk].positions || {}).forEach(p => {
+        items.push({ raw: p.symbol, name: `1号路 ${p.side}`, px: p.last_price, sub: fmtMoney(p.unrealized_pnl || 0), subCls: (p.unrealized_pnl || 0) >= 0 ? 'pos' : 'neg' });
+      });
+    });
+    if (SIM.available && SIM.state) {
+      (SIM.state.sim6.pending_orders || []).forEach(o => {
+        items.push({ raw: o.symbol, name: `#6挂单 ${o.side}`, px: o.limit, sub: '30m限价', subCls: 'warn' });
+      });
+      Object.values(SIM.state.sim6.positions || {}).forEach(p => {
+        items.push({ raw: p.symbol, name: `#6持仓 ${p.side}`, px: p.last_price, sub: `TP ${fmtPx(p.tp)}`, subCls: 'pos' });
+      });
+      Object.values(SIM.state.sim4.positions || {}).forEach(p => {
+        items.push({ raw: p.symbol, name: `#4信号 ${p.side}`, px: p.last_price, sub: `SL ${fmtPx(p.sl)}`, subCls: 'warn' });
+      });
+    }
+    if (!items.length) {
+      return [
+        { raw: 'BTCUSDT', name: '比特币永续', px: null, sub: '默认主打', subCls: '' },
+        { raw: 'ETHUSDT', name: '以太坊永续', px: null, sub: '主流币', subCls: '' },
+        { raw: 'NVDA', name: '英伟达', px: null, sub: '美股龙头', subCls: '' },
+        { raw: 'SPY', name: '标普500 ETF', px: null, sub: '美股大盘', subCls: '' },
+      ];
+    }
+    return items;
+  }
+
+  if (cat === 'macro') {
+    return [
+      { raw: 'OANDA:XAUUSD', name: '现货黄金 XAU/USD', px: null, sub: '避险/降息', subCls: '' },
+      { raw: 'OANDA:XAGUSD', name: '现货白银 XAG/USD', px: null, sub: '贵金属', subCls: '' },
+      { raw: 'TVC:DXY', name: '美元指数 DXY', px: null, sub: '强负相关', subCls: '' },
+      { raw: 'TVC:US10Y', name: '10年期美债收益率', px: null, sub: '全球资产锚', subCls: '' },
+      { raw: 'SP:SPX', name: '标普 500 指数', px: null, sub: '美股基准', subCls: '' },
+      { raw: 'NASDAQ:NDX', name: '纳斯达克 100', px: null, sub: '科技龙头', subCls: '' },
+      { raw: 'HSI:HSI', name: '恒生指数 HSI', px: null, sub: '港股基准', subCls: '' },
+      { raw: 'TVC:USOIL', name: 'WTI 原油', px: null, sub: '通胀风向标', subCls: '' },
+      { raw: 'BINANCE:BTCUSDT.P', name: 'BTC 永续合约', px: null, sub: '加密龙头', subCls: '' },
+    ];
+  }
+
+  const scan = (S.sleeves[cat] && S.sleeves[cat].scan) || [];
+  scan.forEach(r => {
+    const label = r.label && r.label !== r.symbol ? r.label : (cat === 'crypto' ? '币安永续' : cat.toUpperCase());
+    items.push({
+      raw: r.symbol,
+      name: label,
+      px: r.price,
+      sub: `20H ${r.vs_hi_pct >= 0 ? '+' : ''}${r.vs_hi_pct}%`,
+      subCls: r.vs_hi_pct >= 0 ? 'pos' : '',
+    });
+  });
+  return items;
+}
+
+function setWatchlistCat(cat, btn) {
+  currentWlCat = cat;
+  if (btn) {
+    document.querySelectorAll('#wlTabs .fbtn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  renderWatchlist();
+}
+
+function renderWatchlist() {
+  const q = (document.getElementById('wlSearch').value || '').trim().toUpperCase();
+  const items = buildWatchlistItems(currentWlCat).filter(it => {
+    if (!q) return true;
+    return `${it.raw} ${it.name}`.toUpperCase().includes(q);
+  });
+
+  document.getElementById('wlList').innerHTML = items.length ? items.map(it => {
+    const tvSym = toTvSymbol(it.raw);
+    const active = tvSym === tvCurrentSym ? 'active' : '';
+    return `<div class="wl-item ${active}" onclick="selectWatchlistSymbol('${esc(it.raw)}')">
+      <div>
+        <div class="wl-sym mono">${esc(it.raw)}</div>
+        <div class="wl-sub">${esc(it.name)}</div>
+      </div>
+      <div class="wl-px">
+        <div class="mono" style="font-size:12.5px;font-weight:700;">${it.px != null ? fmtPx(it.px) : '实时'}</div>
+        <div class="wl-sub ${it.subCls}">${esc(it.sub)}</div>
+      </div>
+    </div>`;
+  }).join('') : '<div style="color:var(--muted);text-align:center;padding:18px;font-size:12px;">未匹配到自选标的</div>';
+}
+
+function renderTvStrategyCtx(rawSym) {
+  const el = document.getElementById('tvStrategyCtx');
+  const key = String(rawSym || '').toUpperCase().replace(/^.*:/, '').replace(/\.P$/, '');
+  const parts = [];
+
+  ['crypto','us','hk'].forEach(mk => {
+    const sl = S.sleeves[mk];
+    const scanRow = (sl.scan || []).find(r => r.symbol.toUpperCase() === key);
+    if (scanRow) {
+      parts.push(`<span class="badge b-blue">1号路 ${mk.toUpperCase()} 池</span>`);
+      parts.push(`<span>现价 <b class="mono">${fmtPx(scanRow.price)}</b></span>`);
+      parts.push(`<span>20H <b class="mono">${fmtPx(scanRow.hi_20)}</b> (${scanRow.vs_hi_pct >= 0 ? '+' : ''}${scanRow.vs_hi_pct}%)</span>`);
+      parts.push(`<span>20L <b class="mono">${fmtPx(scanRow.lo_20)}</b></span>`);
+      parts.push(`<span>ATR <b class="mono">${scanRow.atr_pct}%</b></span>`);
+      if (scanRow.earnings_tag && scanRow.earnings_tag !== '-') {
+        parts.push(`<span class="badge ${scanRow.earnings_tag.startsWith('⚠️') ? 'b-red' : 'b-amber'}">财报 ${esc(scanRow.earnings_tag)}</span>`);
+      }
+    }
+    const pos = (sl.positions || {})[key];
+    if (pos) {
+      parts.push(`<span class="badge b-green">1号路持仓 ${pos.side} · 止损 ${fmtPx(pos.stop_price)} · 浮盈 ${fmtMoney(pos.unrealized_pnl)}</span>`);
+    }
+  });
+
+  if (SIM.available && SIM.state) {
+    const pend = (SIM.state.sim6.pending_orders || []).find(o => o.symbol.toUpperCase() === key);
+    if (pend) {
+      parts.push(`<span class="badge b-amber">2号路 #6 挂单 ${pend.side} @ ${fmtPx(pend.limit)}</span>`);
+    }
+    const p4 = (SIM.state.sim4.positions || {})[key];
+    if (p4) {
+      parts.push(`<span class="badge b-purple">2号路 #4 持仓 ${p4.side} @ ${fmtPx(p4.entry)}</span>`);
+    }
+  }
+
+  el.innerHTML = parts.length
+    ? parts.join(' <span style="color:var(--border-hi)">|</span> ')
+    : `<span>当前查看 <b class="mono">${esc(tvCurrentSym)}</b>（可在图内自由画趋势线、斐波那契、叠加 EMA / MACD / RSI 指标）</span>`;
+}
+
+function mountTvTickerTape() {
+  const host = document.getElementById('tvTickerMount');
+  if (!host || host.dataset.mounted === '1') return;
+  host.dataset.mounted = '1';
+  host.innerHTML = '';
+  const container = document.createElement('div');
+  container.className = 'tradingview-widget-container';
+  const widgetDiv = document.createElement('div');
+  widgetDiv.className = 'tradingview-widget-container__widget';
+  container.appendChild(widgetDiv);
+  const script = document.createElement('script');
+  script.type = 'text/javascript';
+  script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js';
+  script.async = true;
+  script.textContent = JSON.stringify({
+    symbols: [
+      { proName: 'BINANCE:BTCUSDT.P', title: 'BTC 永续' },
+      { proName: 'BINANCE:ETHUSDT.P', title: 'ETH 永续' },
+      { proName: 'BINANCE:SOLUSDT.P', title: 'SOL 永续' },
+      { proName: 'BINANCE:ZECUSDT.P', title: 'ZEC 永续' },
+      { proName: 'OANDA:XAUUSD', title: '现货黄金' },
+      { proName: 'TVC:DXY', title: '美元指数' },
+      { proName: 'TVC:US10Y', title: '10Y美债' },
+      { proName: 'SP:SPX', title: '标普500' },
+      { proName: 'NASDAQ:NDX', title: '纳指100' },
+      { proName: 'NASDAQ:NVDA', title: '英伟达' },
+      { proName: 'NASDAQ:TSLA', title: '特斯拉' },
+      { proName: 'HSI:HSI', title: '恒生指数' }
+    ],
+    showSymbolLogo: true,
+    isTransparent: true,
+    displayMode: 'adaptive',
+    colorTheme: 'dark',
+    locale: 'zh_CN'
+  });
+  container.appendChild(script);
+  host.appendChild(container);
+}
+
+function mountTvChart(tvSym, interval) {
+  document.getElementById('tvActiveLabel').textContent = tvSym;
+  const host = document.getElementById('tvChartContainer');
+  host.innerHTML = '<div id="tv_adv_inner" style="width:100%;height:100%;"></div>';
+
+  const createWidget = () => {
+    if (typeof window.TradingView === 'undefined') return;
+    new window.TradingView.widget({
+      autosize: true,
+      symbol: tvSym,
+      interval: interval || 'D',
+      timezone: 'Asia/Shanghai',
+      theme: 'dark',
+      style: '1',
+      locale: 'zh_CN',
+      backgroundColor: '#0b0f17',
+      gridColor: 'rgba(30, 41, 59, 0.45)',
+      enable_publishing: false,
+      allow_symbol_change: true,
+      withdateranges: true,
+      hide_side_toolbar: false,
+      details: false,
+      hotlist: false,
+      calendar: false,
+      studies: ['MAExp@tv-basicstudies'],
+      container_id: 'tv_adv_inner'
+    });
+  };
+
+  if (tvScriptLoaded && typeof window.TradingView !== 'undefined') {
+    createWidget();
+  } else {
+    const s = document.createElement('script');
+    s.src = 'https://s3.tradingview.com/tv.js';
+    s.async = true;
+    s.onload = () => { tvScriptLoaded = true; createWidget(); };
+    s.onerror = () => {
+      host.innerHTML = '<div style="padding:40px;text-align:center;color:var(--muted);">TradingView 图表脚本加载受限，请检查当前网络是否可访问 s3.tradingview.com。</div>';
+    };
+    document.head.appendChild(s);
+  }
+}
+
+function mountTvTaGauge(tvSym) {
+  const host = document.getElementById('tvTaContainer');
+  if (!host) return;
+  host.innerHTML = '';
+  const container = document.createElement('div');
+  container.className = 'tradingview-widget-container';
+  const widgetDiv = document.createElement('div');
+  widgetDiv.className = 'tradingview-widget-container__widget';
+  container.appendChild(widgetDiv);
+  const script = document.createElement('script');
+  script.type = 'text/javascript';
+  script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js';
+  script.async = true;
+  script.textContent = JSON.stringify({
+    interval: '1D',
+    width: '100%',
+    isTransparent: true,
+    height: 360,
+    symbol: tvSym,
+    showIntervalTabs: true,
+    displayMode: 'multiple',
+    locale: 'zh_CN',
+    colorTheme: 'dark'
+  });
+  container.appendChild(script);
+  host.appendChild(container);
+}
+
+function bootstrapTradingView() {
+  if (tvBootstrapped) return;
+  tvBootstrapped = true;
+  mountTvTickerTape();
+  renderWatchlist();
+  renderTvStrategyCtx(tvCurrentRawSym);
+  mountTvChart(tvCurrentSym, tvCurrentInterval);
+  mountTvTaGauge(tvCurrentSym);
+}
+
+function selectWatchlistSymbol(raw) {
+  tvCurrentRawSym = raw;
+  tvCurrentSym = toTvSymbol(raw);
+  mountTvChart(tvCurrentSym, tvCurrentInterval);
+  mountTvTaGauge(tvCurrentSym);
+  renderTvStrategyCtx(raw);
+  renderWatchlist();
+}
+
+function loadCustomTvSymbol() {
+  const val = document.getElementById('tvCustomSym').value.trim();
+  if (!val) return;
+  selectWatchlistSymbol(val);
+}
+
+function setTvInterval(tf, btn) {
+  tvCurrentInterval = tf;
+  if (btn) {
+    document.querySelectorAll('#tvTfBtns .fbtn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  mountTvChart(tvCurrentSym, tvCurrentInterval);
+}
+
+// =============================================================================
+// TAB 4: WallstreetCN Market Intel (Spotlight + 7x24 News + Macro + Earnings)
+// =============================================================================
+function fmtCountdown(targetEpochSec) {
+  const diff = targetEpochSec - Math.floor(Date.now() / 1000);
+  if (diff <= 0) return '已到公布时间';
+  const d = Math.floor(diff / 86400);
+  const h = Math.floor((diff % 86400) / 3600);
+  const m = Math.floor((diff % 3600) / 60);
+  if (d > 0) return `${d}天 ${h}小时 ${m}分`;
+  return `${h}小时 ${m}分`;
+}
+
+function renderUsSpotlight() {
+  const el = document.getElementById('usSpotlightGrid');
+  document.getElementById('intelUpdatedMeta').textContent =
+    INTEL.updated_at ? `云端情报更新：${INTEL.updated_at}（每15分钟自动同步）` : '等待首次情报同步';
+
+  const list = INTEL.us_core_spotlight || [];
+  if (!list.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px;">暂未加载到美国宏观日程，点击下方「切换 TradingView 实时日历」可直接查看。</div>';
+    return;
+  }
+
+  el.innerHTML = list.map(sp => {
+    const isTop = (sp.importance || 0) >= 4;
+    const stars = '★'.repeat(Math.min(4, sp.importance || 3));
+    const cd = sp.released ? `✅ 已公布：${esc(sp.actual)}` : `⏳ ${fmtCountdown(sp.ts)}`;
+    return `<div class="spot-card ${isTop ? '' : 'med'}">
+      <div class="card-title" style="margin-bottom:4px;">
+        <span class="badge ${isTop ? 'b-red' : 'b-amber'}">${esc(sp.label)}</span>
+        <span class="${isTop ? 'stars-4' : 'stars-3'}">${stars}</span>
+      </div>
+      <div class="spot-title">${esc(sp.title)}</div>
+      <div class="spot-cd">${cd}</div>
+      <div class="meta">公布：${esc(sp.full_cst)} 北京</div>
+      <div class="sub" style="margin-top:6px;">
+        <span>前值 <b>${esc(sp.previous)}</b></span>
+        <span>预期 <b>${esc(sp.forecast)}</b></span>
+      </div>
+      <div class="meta" style="margin-top:5px;color:#cbd5e1;">${esc(sp.impact)}</div>
+    </div>`;
+  }).join('');
+}
+
+function setNewsFilter(f, btn) {
+  currentNewsFilter = f;
+  if (btn) {
+    btn.parentElement.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  renderNewsStream();
+}
+
+function renderNewsStream() {
+  const q = (document.getElementById('newsSearch').value || '').trim().toLowerCase();
+  const rows = (liveNewsItems || []).filter(it => {
+    if (currentNewsFilter === 'imp' && !it.important) return false;
+    if (currentNewsFilter !== 'all' && currentNewsFilter !== 'imp' && it.category !== currentNewsFilter) return false;
+    if (q && !`${it.title || ''} ${it.text || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const el = document.getElementById('newsStream');
+  el.innerHTML = rows.length ? rows.map(it => {
+    const catCls = it.category === '美股' ? 'b-blue' : (it.category === '加密' ? 'b-amber' : (it.category === '宏观' ? 'b-red' : 'b-gray'));
+    const linkHtml = it.uri ? `<a href="${esc(it.uri)}" target="_blank" rel="noopener" style="color:#60a5fa;text-decoration:none;">原文 ↗</a>` : '';
+    return `<div class="news-item ${it.important ? 'imp' : ''}">
+      <div class="news-head">
+        <div>
+          <span class="mono" style="font-weight:700;color:#e2e8f0;margin-right:6px;">${esc(it.time_cst)}</span>
+          <span class="badge ${catCls}">${esc(it.category || '全球')}</span>
+          ${it.important ? '<span class="badge b-red">重磅</span>' : ''}
+        </div>
+        ${linkHtml}
+      </div>
+      ${it.title ? `<div class="news-title">${esc(it.title)}</div>` : ''}
+      <div class="news-body ${!it.title && it.important ? 'news-body-hl' : ''}">${esc(it.text)}</div>
+    </div>`;
+  }).join('') : '<div style="color:var(--muted);text-align:center;padding:24px;">当前筛选下暂无快讯</div>';
+}
+
+async function fetchBrowserLiveWscn() {
+  const msg = document.getElementById('liveRefreshMsg');
+  const btn = document.getElementById('btnRefreshLive');
+  btn.disabled = true;
+  msg.textContent = '正在直连华尔街见闻拉取秒级最新快讯...';
+  try {
+    const resp = await fetch('https://api-one-wscn.awtmt.com/apiv1/content/lives?channel=global-channel&client=pc&limit=35');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    const items = (data.data && data.data.items) || [];
+    if (!items.length) throw new Error('Empty');
+    liveNewsItems = items.map(it => {
+      const d = new Date((it.display_time || 0) * 1000);
+      const pad = n => String(n).padStart(2, '0');
+      const time_cst = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      const text = (it.content_text || '').trim();
+      const title = (it.title || '').trim();
+      const chs = it.channels || [];
+      let cat = '全球';
+      if (chs.includes('blockchain-channel')) cat = '加密';
+      else if (chs.includes('us-stock-channel')) cat = '美股';
+      else if (/美联储|非农|CPI|PCE|央行|GDP|关税|美债|降息/.test(title + text)) cat = '宏观';
+      return {
+        id: it.id,
+        ts: it.display_time,
+        time_cst,
+        title,
+        text: text.slice(0, 500),
+        score: it.score || 1,
+        important: (it.score || 1) >= 2,
+        category: cat,
+        uri: it.uri || ''
+      };
+    });
+    renderNewsStream();
+    msg.textContent = `✅ 已实时刷新（${new Date().toLocaleTimeString()}，共 ${liveNewsItems.length} 条）`;
+  } catch (err) {
+    msg.textContent = `ℹ️ 浏览器跨域策略已拦截直连，当前展示云端每15分钟同步的最新快照（${INTEL.updated_at || '最新'}）。`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function toggleMacroHighOnly(btn) {
+  macroHighOnly = !macroHighOnly;
+  btn.classList.toggle('active', macroHighOnly);
+  renderMacroCalendar();
+}
+
+function setMacroCountry(c, btn) {
+  macroCountry = c;
+  if (btn) {
+    const row = btn.parentElement;
+    row.querySelectorAll('.fbtn').forEach(b => {
+      if (b.id !== 'mImpBtn') b.classList.remove('active');
+    });
+    btn.classList.add('active');
+  }
+  renderMacroCalendar();
+}
+
+function renderMacroCalendar() {
+  const q = (document.getElementById('macroSearch').value || '').trim().toLowerCase();
+  const rows = (INTEL.macro_events || []).filter(e => {
+    if (macroHighOnly && (e.importance || 0) < 3) return false;
+    if (macroCountry === 'US' && e.country_id !== 'US') return false;
+    if (macroCountry === 'CN' && e.country_id !== 'CN') return false;
+    if (q && !`${e.country} ${e.title}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const flagMap = { US: '🇺🇸', CN: '🇨🇳', EU: '🇪🇺', JN: '🇯🇵', JP: '🇯🇵', UK: '🇬🇧', HK: '🇭🇰' };
+  document.getElementById('macroBody').innerHTML = rows.length ? rows.map(e => {
+    const imp = e.importance || 2;
+    const starCls = imp >= 4 ? 'stars-4' : (imp === 3 ? 'stars-3' : 'stars-2');
+    const stars = '★'.repeat(Math.min(4, imp));
+    const flag = flagMap[e.country_id] || '🌐';
+    const actHtml = e.released
+      ? `<span class="badge b-green">${esc(e.actual)}</span>`
+      : '<span class="meta">待公布</span>';
+    return `<tr>
+      <td class="mono">${esc(e.time_cst)}</td>
+      <td>${flag} ${esc(e.country)}</td>
+      <td class="${starCls}">${stars}</td>
+      <td style="white-space:normal;min-width:210px;"><b>${esc(e.title)}</b></td>
+      <td class="mono">${esc(e.previous)}</td>
+      <td class="mono">${esc(e.forecast)}</td>
+      <td class="mono">${actHtml}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:20px;">当前筛选下暂无宏观日程（可取消「仅看重磅」或切「全球」）</td></tr>';
+}
+
+function toggleTvEconCalendar() {
+  const wPane = document.getElementById('wscnMacroPane');
+  const tPane = document.getElementById('tvMacroPane');
+  const btn = document.getElementById('btnToggleTvCal');
+  const showTv = tPane.classList.contains('hidden');
+  wPane.classList.toggle('hidden', showTv);
+  tPane.classList.toggle('hidden', !showTv);
+  btn.textContent = showTv ? '📋 切回华尔街见闻日历表' : '📊 切换 TradingView 实时日历';
+  if (showTv && !tvCalMounted) {
+    tvCalMounted = true;
+    tPane.innerHTML = '';
+    const container = document.createElement('div');
+    container.className = 'tradingview-widget-container';
+    const wd = document.createElement('div');
+    wd.className = 'tradingview-widget-container__widget';
+    container.appendChild(wd);
+    const s = document.createElement('script');
+    s.type = 'text/javascript';
+    s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-events.js';
+    s.async = true;
+    s.textContent = JSON.stringify({
+      colorTheme: 'dark',
+      isTransparent: true,
+      width: '100%',
+      height: 460,
+      locale: 'zh_CN',
+      importanceFilter: '0,1',
+      countryFilter: 'us,cn,hk,eu,jp'
+    });
+    container.appendChild(s);
+    tPane.appendChild(container);
+  }
+}
+
+function setEarnFilter(f, btn) {
+  currentEarnFilter = f;
+  if (btn) {
+    btn.parentElement.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  renderEarningsCalendar();
+}
+
+function renderEarningsCalendar() {
+  const q = (document.getElementById('earnSearch').value || '').trim().toUpperCase();
+  const rows = (INTEL.earnings || []).filter(e => {
+    if (currentEarnFilter === 'US' && e.market !== 'US') return false;
+    if (currentEarnFilter === 'HK' && e.market !== 'HK') return false;
+    if (currentEarnFilter === 'soon' && (e.days_left || 999) > 30) return false;
+    if (currentEarnFilter === 'pool' && !e.in_pool) return false;
+    if (q && !`${e.symbol} ${e.name}`.toUpperCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById('earnCountMeta').textContent = `共 ${rows.length} 家公司`;
+  document.getElementById('earnBody').innerHTML = rows.length ? rows.map(e => {
+    const dBadge = e.days_left <= 3
+      ? `<span class="badge b-red">剩 ${e.days_left} 天</span>`
+      : (e.days_left <= 14 ? `<span class="badge b-amber">剩 ${e.days_left} 天</span>` : `<span class="badge b-gray">${e.days_left} 天</span>`);
+    const riskBadge = e.blackout
+      ? '<span class="badge b-red">⚠️ 禁开仓</span>'
+      : (e.in_pool ? '<span class="badge b-blue">池内跟踪</span>' : '<span class="badge b-gray">华尔街重点</span>');
+    return `<tr>
+      <td class="mono">${esc(e.date)}</td>
+      <td>${dBadge}</td>
+      <td class="mono"><b>${esc(e.symbol)}</b> <span class="meta">${esc(e.name !== e.symbol ? e.name : '')}</span></td>
+      <td><span class="meta">${esc(e.session || '-')}</span></td>
+      <td class="mono">${esc(e.eps_est || '-')}</td>
+      <td class="mono">${esc(e.last_eps || '-')}</td>
+      <td>${riskBadge}</td>
+      <td><button class="btn btn-sm" onclick="openChart('${esc(e.symbol)}')">📈 K线</button></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:20px;">当前筛选下暂无财报日程</td></tr>';
+}
+
+// =============================================================================
+// TAB 5: Breakout Radar & Earnings Banner
+// =============================================================================
 function renderEarningsBanner() {
   const upcoming = [];
   ['us', 'hk'].forEach(m => {
@@ -911,13 +1732,10 @@ function renderEarningsBanner() {
   });
   upcoming.sort((a, b) => a.days - b.days);
   const el = document.getElementById('earningsBanner');
-  if (!upcoming.length) {
-    el.innerHTML = '';
-    return;
-  }
+  if (!upcoming.length) { el.innerHTML = ''; return; }
   el.innerHTML = `<div class="earnings-banner">
     <b>📅 未来 14 天财报日历预警（≤3天自动触发避雷禁开仓）：</b>
-    ${upcoming.map(u => `<span class="badge ${u.days <= 3 ? 'b-red' : 'b-amber'}">${esc(u.market)} ${esc(u.symbol)} (${esc(u.tag)})</span>`).join('')}
+    ${upcoming.map(u => `<span class="badge ${u.days <= 3 ? 'b-red' : 'b-amber'}" style="cursor:pointer;" onclick="openChart('${esc(u.symbol)}')">${esc(u.market)} ${esc(u.symbol)} (${esc(u.tag)})</span>`).join('')}
   </div>`;
 }
 
@@ -970,7 +1788,7 @@ function renderRadar() {
     const ernHtml = ern.startsWith('⚠️') ? `<span class="badge b-red">${esc(ern)}</span>` : `<span class="meta">${esc(ern)}</span>`;
     return `<tr>
       <td><span class="badge b-gray">${r.market.toUpperCase()}</span></td>
-      <td class="mono"><b>${esc(name)}</b></td>
+      <td class="mono"><span class="sym-link" onclick="openChart('${esc(r.symbol)}')">📈 ${esc(name)}</span></td>
       <td class="mono">${fmtPx(r.price)}</td>
       <td class="mono">${Number(r.atr_pct || 0).toFixed(2)}%</td>
       <td class="mono">${chLabel}</td>
@@ -981,6 +1799,9 @@ function renderRadar() {
   }).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:20px;">未匹配到标的</td></tr>';
 }
 
+// =============================================================================
+// TAB 6: Unified Trade Reviews & Ledger
+// =============================================================================
 function setReviewFilter(f, btn) {
   currentReviewFilter = f;
   if (btn) {
@@ -1012,7 +1833,6 @@ function renderReviews() {
         </div>`).join('')
     : '<div style="color:var(--muted);padding:12px 0;">当前筛选下暂无已平仓复盘记录。每完成一笔交易后系统自动写入并推送至 Telegram。</div>';
 
-  // Unified trade table
   const unified = [];
   if (currentReviewFilter === 'all' || currentReviewFilter === 'track1') {
     (D.trades || []).forEach(t => {
@@ -1056,7 +1876,7 @@ function renderReviews() {
     ? unified.map(t => `<tr>
         <td class="mono">${esc(t.closed_at)}</td>
         <td><span class="badge ${t.bookCls}">${esc(t.book)}</span></td>
-        <td class="mono"><b>${esc(t.symbol)}</b></td>
+        <td class="mono"><span class="sym-link" onclick="openChart('${esc(t.symbol)}')">📈 ${esc(t.symbol)}</span></td>
         <td><span class="badge ${t.side === 'LONG' ? 'b-green' : 'b-red'}">${esc(t.side)}</span></td>
         <td class="mono">${fmtPx(t.entry)}</td>
         <td class="mono">${fmtPx(t.exit)}</td>
@@ -1067,15 +1887,13 @@ function renderReviews() {
     : '<tr><td colspan="9" style="color:var(--muted);text-align:center;padding:18px;">暂无历史平仓流水</td></tr>';
 }
 
-// Stage 1 Manual Calculator + localStorage Ledger
+// =============================================================================
+// TAB 7: Stage 1 Manual Calculator + localStorage Ledger
+// =============================================================================
 const MANUAL_KEY = 'paper6_stage1_manual_ledger_v1';
 
 function loadManualLedger() {
-  try {
-    return JSON.parse(localStorage.getItem(MANUAL_KEY) || '[]');
-  } catch (e) {
-    return [];
-  }
+  try { return JSON.parse(localStorage.getItem(MANUAL_KEY) || '[]'); } catch (e) { return []; }
 }
 
 function saveManualLedger(items) {
@@ -1127,7 +1945,10 @@ function calcCopilot() {
   box.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
       <div>${status}</div>
-      <button class="btn btn-primary" onclick="addPlanToLedger()">📌 记入手动台账</button>
+      <div class="filter-row">
+        <button class="btn" onclick="openChart('${esc(sym)}')">📈 看 ${esc(sym)} K线</button>
+        <button class="btn btn-primary" onclick="addPlanToLedger()">📌 记入手动台账</button>
+      </div>
     </div>
     <div class="grid-4" style="margin-bottom:0;">
       <div><div class="meta">建议总仓位 (${esc(sym)})</div><div class="mono" style="font-size:18px;font-weight:700;">${qty.toFixed(4)}</div><div class="meta">名义 $${notional.toFixed(1)} · 5x保证金 $${margin5x.toFixed(1)}</div></div>
@@ -1140,15 +1961,8 @@ function calcCopilot() {
 function addPlanToLedger() {
   if (!lastCalcPlan) return;
   const items = loadManualLedger();
-  const now = new Date();
-  const ts = now.toISOString().slice(0, 16).replace('T', ' ');
-  items.unshift({
-    id: Date.now(),
-    ts,
-    ...lastCalcPlan,
-    status: 'OPEN',
-    realizedPnl: null,
-  });
+  const ts = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  items.unshift({ id: Date.now(), ts, ...lastCalcPlan, status: 'OPEN', realizedPnl: null });
   saveManualLedger(items);
 }
 
@@ -1161,10 +1975,7 @@ function settleManualTrade(id) {
   saveManualLedger(items);
 }
 
-function deleteManualTrade(id) {
-  const items = loadManualLedger().filter(it => it.id !== id);
-  saveManualLedger(items);
-}
+function deleteManualTrade(id) { saveManualLedger(loadManualLedger().filter(it => it.id !== id)); }
 
 function clearManualLedger() {
   if (!confirm('确认清空本地浏览器中的全部手动台账记录？')) return;
@@ -1210,7 +2021,7 @@ function renderManualLedger() {
     const rMult = isClosed && it.risk > 0 ? (it.realizedPnl / it.risk).toFixed(2) + 'R' : '-';
     return `<tr>
       <td class="mono">${esc(it.ts)}</td>
-      <td class="mono"><b>${esc(it.sym)}</b></td>
+      <td class="mono"><span class="sym-link" onclick="openChart('${esc(it.sym)}')">📈 ${esc(it.sym)}</span></td>
       <td><span class="badge ${it.side === 'LONG' ? 'b-green' : 'b-red'}">${esc(it.side)}</span></td>
       <td class="mono">${fmtPx(it.entry)} / ${fmtPx(it.sl)} / ${fmtPx(it.tp2)}</td>
       <td class="mono">$${Number(it.risk).toFixed(1)}</td>
@@ -1226,6 +2037,9 @@ function renderManualLedger() {
   }).join('') : '<tr><td colspan="10" style="color:var(--muted);text-align:center;padding:18px;">暂无手动记录 — 在上方计算器核验通过后点击「记入手动台账」即可保存。</td></tr>';
 }
 
+// =============================================================================
+// TAB 8: Risk & System Health
+// =============================================================================
 function renderHealth() {
   const el = document.getElementById('healthContainer');
   const leaders = ['crypto', 'us', 'hk'].map(k => {
@@ -1246,7 +2060,7 @@ function renderHealth() {
       <div class="kv-row"><span>最近同步 (CST)</span><span class="mono">${esc(SIM.state.last_updated)}</span></div>
       <div class="kv-row"><span>币安合约动态池</span><span class="mono">${SIM.state.pool_size || 0} 个 (24h≥$30M)</span></div>
       <div class="kv-row"><span>BTC 4h 动量门</span><span class="mono">${(SIM.state.btc_ctx || {}).chg_4h ?? 0}% (${esc((SIM.state.btc_ctx || {}).trend || 'NONE')})</span></div>
-      <div class="kv-row"><span>账本隔离状态</span><span class="badge b-green">独立 sim46_state.json</span></div>
+      <div class="kv-row"><span>情报源同步</span><span class="mono">${esc(INTEL.updated_at || '待同步')} (${(INTEL.lives || []).length}快讯/${(INTEL.macro_events || []).length}宏观/${(INTEL.earnings || []).length}财报)</span></div>
     </div>` : `
     <div class="card">
       <div class="card-title"><span>⚡ 工作流 2：muse_sim6.yml</span><span class="badge b-amber">待首次运行</span></div>
@@ -1283,15 +2097,22 @@ function renderHealth() {
   `;
 }
 
+// Initial render
 renderHeader();
 renderTrack1();
 renderTrack2();
+renderUsSpotlight();
+renderNewsStream();
+renderMacroCalendar();
+renderEarningsCalendar();
 renderEarningsBanner();
 renderRadar();
 renderReviews();
 calcCopilot();
 renderManualLedger();
 renderHealth();
+// Keep US Macro countdown timers ticking every 60s
+setInterval(renderUsSpotlight, 60000);
 </script>
 </body>
 </html>
@@ -1299,7 +2120,7 @@ renderHealth();
 
 
 def write_web_console_html(state: Dict, equity_csv: str, trades_csv: str, html_out_path: str) -> None:
-    """Generate self-contained dark-mode 6-tab dual-engine web console (docs/index.html)."""
+    """Generate self-contained dark-mode 8-tab dual-engine + TradingView + WallstreetCN console."""
     os.makedirs(os.path.dirname(html_out_path), exist_ok=True)
     state_dir = os.path.dirname(equity_csv) if equity_csv else os.path.join(os.path.dirname(html_out_path), "..", "state")
     payload = {
@@ -1307,6 +2128,7 @@ def write_web_console_html(state: Dict, equity_csv: str, trades_csv: str, html_o
         "equity_history": _load_equity_history(equity_csv),
         "trades": _load_trades(trades_csv),
         "sim46": _load_sim46_bundle(state_dir),
+        "market_intel": _load_market_intel(state_dir),
     }
     data_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     html = _WEB_CONSOLE_TEMPLATE.replace("__PAPER_DATA_JSON__", data_json)

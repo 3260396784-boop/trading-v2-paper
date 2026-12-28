@@ -935,6 +935,13 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
     save_state(state)
     write_sim6_report_md(state)
 
+    # Refresh WallstreetCN news, US macro calendar & earnings snapshot (fail-safe)
+    try:
+        from market_intel import refresh_market_intel_safe
+        refresh_market_intel_safe()
+    except Exception as exc:
+        log_line(f"[WARN] Market intel refresh skipped: {exc}")
+
     # Refresh unified dual-engine web console (docs/index.html) without touching paper_state.json
     if os.path.exists(PAPER_STATE_FILE):
         try:

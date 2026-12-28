@@ -808,6 +808,11 @@ def run_all_markets_cycle(state: Dict, crypto_interval: str = "1d") -> Dict:
     )
 
     save_state(state)
+    try:
+        from market_intel import refresh_market_intel_safe
+        refresh_market_intel_safe()
+    except Exception as exc:
+        log_line(f"[WARN] Market intel refresh skipped: {exc}")
     write_dashboard_md(state)
     return state
 

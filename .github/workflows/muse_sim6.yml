@@ -65,6 +65,9 @@ jobs:
           if [ -f state/sim46_trades.jsonl ]; then
             git add state/sim46_trades.jsonl
           fi
+          if [ -f state/market_intel.json ]; then
+            git add state/market_intel.json
+          fi
           if [ -f docs/index.html ]; then
             git add docs/index.html
           fi
