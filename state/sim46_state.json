@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-29 06:02:36 CST",
-  "cycles": 2,
+  "last_updated": "2026-12-29 06:48:40 CST",
+  "cycles": 3,
   "last_digest_day": null,
   "btc_ctx": {
     "trend": "NONE",
     "chg_4h": 0.05,
-    "price": 48616.3
+    "price": 48688.2
   },
   "pool_size": 40,
   "pool_top10": [
@@ -24,18 +24,18 @@
   ],
   "sim4": {
     "initial_equity": 1400.0,
-    "cash": 1399.75,
+    "cash": 1399.625,
     "day": "2026-12-29",
     "day_start_equity": 1400.0,
     "day_realized": 0.0,
-    "entries_today": 2,
+    "entries_today": 3,
     "halted_day": false,
     "positions": {
       "ZECUSDT": {
         "symbol": "ZECUSDT",
         "side": "LONG",
         "entry": 810.03,
-        "last_price": 802.36,
+        "last_price": 806.93,
         "notional": 250.0,
         "sl": 793.8294,
         "tp": 842.4312,
@@ -60,7 +60,7 @@
         "symbol": "BELUSDT",
         "side": "SHORT",
         "entry": 0.0775,
-        "last_price": 0.0775,
+        "last_price": 0.07843,
         "notional": 250.0,
         "sl": 0.07905,
         "tp": 0.0744,
@@ -80,6 +80,31 @@
           "cost_ratio": 20.1,
           "is_extra": false
         }
+      },
+      "INITUSDT": {
+        "symbol": "INITUSDT",
+        "side": "SHORT",
+        "entry": 0.16626,
+        "last_price": 0.16626,
+        "notional": 250.0,
+        "sl": 0.1695852,
+        "tp": 0.1596096,
+        "risk": 5.0,
+        "tier": "standard",
+        "fee_in": 0.125,
+        "opened_at": "2026-12-29 06:48:33 CST",
+        "opened_epoch": 1798498113,
+        "entry_ctx": {
+          "chg_1h": -1.25,
+          "chg_15m": -1.41,
+          "btc_4h": 0.05,
+          "btc_trend": "NONE",
+          "btc_price": 48688.2,
+          "btc_corr": 0.219,
+          "atr_pct": 3.74,
+          "cost_ratio": 8.31,
+          "is_extra": false
+        }
       }
     },
     "cooldowns": {},
@@ -91,6 +116,10 @@
       {
         "ts": "2026-12-29 06:02",
         "eq": 1397.38
+      },
+      {
+        "ts": "2026-12-29 06:48",
+        "eq": 1395.67
       }
     ],
     "stats": {
@@ -107,40 +136,13 @@
   },
   "sim6": {
     "initial_equity": 1400.0,
-    "cash": 1399.875,
+    "cash": 1403.5,
     "day": "2026-12-29",
     "day_start_equity": 1400.0,
-    "day_realized": 0.0,
+    "day_realized": 3.62,
     "entries_today": 0,
     "halted_day": false,
-    "positions": {
-      "BELUSDT#1798495200": {
-        "symbol": "BELUSDT",
-        "side": "LONG",
-        "entry": 0.076725,
-        "last_price": 0.0775,
-        "notional": 250.0,
-        "sl": 0.0751905,
-        "tp": 0.077875875,
-        "risk": 5.0,
-        "tier": "standard",
-        "fee_in": 0.125,
-        "opened_at": "2026-12-29 06:00:00 CST",
-        "opened_epoch": 1798495200,
-        "entry_ctx": {
-          "chg_1h": -1.74,
-          "chg_15m": -0.46,
-          "btc_4h": 0.05,
-          "btc_trend": "NONE",
-          "btc_price": 48616.3,
-          "btc_corr": -0.026,
-          "atr_pct": 9.05,
-          "cost_ratio": 20.1,
-          "is_extra": false
-        },
-        "limit_fill": true
-      }
-    },
+    "positions": {},
     "cooldowns": {},
     "equity_curve": [
       {
@@ -150,26 +152,58 @@
       {
         "ts": "2026-12-29 06:02",
         "eq": 1402.4
+      },
+      {
+        "ts": "2026-12-29 06:48",
+        "eq": 1403.5
       }
     ],
     "stats": {
-      "orders_placed": 2,
+      "orders_placed": 3,
       "orders_filled": 1,
       "orders_expired": 1,
-      "closed_trades": 0,
-      "wins": 0,
+      "closed_trades": 1,
+      "wins": 1,
       "losses": 0,
-      "net_pnl": 0.0,
-      "gross_win": 0.0,
+      "net_pnl": 3.62,
+      "gross_win": 3.62,
       "gross_loss": 0.0
     },
-    "pending_orders": []
+    "pending_orders": [
+      {
+        "symbol": "INITUSDT",
+        "side": "LONG",
+        "limit": 0.1645974,
+        "signal_entry": 0.16626,
+        "notional": 250.0,
+        "risk": 5.0,
+        "tier": "standard",
+        "placed_at": "2026-12-29 06:48:33 CST",
+        "placed_epoch": 1798498113,
+        "expires_epoch": 1798499913,
+        "entry_ctx": {
+          "chg_1h": -1.25,
+          "chg_15m": -1.41,
+          "btc_4h": 0.05,
+          "btc_trend": "NONE",
+          "btc_price": 48688.2,
+          "btc_corr": 0.219,
+          "atr_pct": 3.74,
+          "cost_ratio": 8.31,
+          "is_extra": false
+        }
+      }
+    ]
   },
   "recent_events": [
     "[2026-12-29 05:15] #4 开仓 ZECUSDT LONG@810.0300 -> #6 挂反向SHORT限价@818.1303 (30m有效)",
     "[2026-12-29 06:02] #4 开仓 BELUSDT SHORT@0.0775 -> #6 挂反向LONG限价@0.0767 (30m有效)",
     "[2026-12-29 06:02] #6 挂单过期跳过 ZECUSDT SHORT@818.1303",
-    "[2026-12-29 06:02] #6 限价成交 BELUSDT LONG@0.0767 (TP:0.0779 SL:0.0752)"
+    "[2026-12-29 06:02] #6 限价成交 BELUSDT LONG@0.0767 (TP:0.0779 SL:0.0752)",
+    "[2026-12-29 06:48] #4 开仓 INITUSDT SHORT@0.1663 -> #6 挂反向LONG限价@0.1646 (30m有效)",
+    "[2026-12-29 06:48] #6 平仓 BELUSDT LONG TP pnl=$+3.62"
   ],
-  "recent_reviews": []
+  "recent_reviews": [
+    "[#6反向限价] 进场：BELUSDT做多 @ 0.0767（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 44 分钟：开仓后第一根 15m 反转（-1.11%），最大有利 +2.31%、最大不利 -0.19%，全程未反向超 1%；BTC 持仓期间 +0.15%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。"
+  ]
 }
