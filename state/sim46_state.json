@@ -1,0 +1,136 @@
+{
+  "spec_version": "Muse #6 Frozen Spec 2026-12-29",
+  "created_at": "2026-12-29 04:55:55 CST",
+  "last_updated": "2026-12-29 05:15:30 CST",
+  "cycles": 1,
+  "last_digest_day": null,
+  "btc_ctx": {
+    "trend": "NONE",
+    "chg_4h": 0.05,
+    "price": 48643.6
+  },
+  "pool_size": 40,
+  "pool_top10": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "XAUUSDT",
+    "ZECUSDT",
+    "SOLUSDT",
+    "XAGUSDT",
+    "XRPUSDT",
+    "KORUUSDT",
+    "HYPEUSDT",
+    "SKHYUSDT"
+  ],
+  "sim4": {
+    "initial_equity": 1400.0,
+    "cash": 1399.875,
+    "day": "2026-12-29",
+    "day_start_equity": 1400.0,
+    "day_realized": 0.0,
+    "entries_today": 1,
+    "halted_day": false,
+    "positions": {
+      "ZECUSDT": {
+        "symbol": "ZECUSDT",
+        "side": "LONG",
+        "entry": 810.03,
+        "last_price": 810.03,
+        "notional": 250.0,
+        "sl": 793.8294,
+        "tp": 842.4312,
+        "risk": 5.0,
+        "tier": "standard",
+        "fee_in": 0.125,
+        "opened_at": "2026-12-29 05:14:37 CST",
+        "opened_epoch": 1798492477,
+        "entry_ctx": {
+          "chg_1h": 1.85,
+          "chg_15m": 0.28,
+          "btc_4h": 0.05,
+          "btc_trend": "NONE",
+          "btc_price": 48643.6,
+          "btc_corr": 0.712,
+          "atr_pct": 1.43,
+          "cost_ratio": 3.17,
+          "is_extra": false
+        }
+      }
+    },
+    "cooldowns": {},
+    "equity_curve": [
+      {
+        "ts": "2026-12-29 05:15",
+        "eq": 1399.88
+      }
+    ],
+    "stats": {
+      "orders_placed": 0,
+      "orders_filled": 0,
+      "orders_expired": 0,
+      "closed_trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "net_pnl": 0.0,
+      "gross_win": 0.0,
+      "gross_loss": 0.0
+    }
+  },
+  "sim6": {
+    "initial_equity": 1400.0,
+    "cash": 1400.0,
+    "day": "2026-12-29",
+    "day_start_equity": 1400.0,
+    "day_realized": 0.0,
+    "entries_today": 0,
+    "halted_day": false,
+    "positions": {},
+    "cooldowns": {},
+    "equity_curve": [
+      {
+        "ts": "2026-12-29 05:15",
+        "eq": 1400.0
+      }
+    ],
+    "stats": {
+      "orders_placed": 1,
+      "orders_filled": 0,
+      "orders_expired": 0,
+      "closed_trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "net_pnl": 0.0,
+      "gross_win": 0.0,
+      "gross_loss": 0.0
+    },
+    "pending_orders": [
+      {
+        "symbol": "ZECUSDT",
+        "side": "SHORT",
+        "limit": 818.1303,
+        "signal_entry": 810.03,
+        "notional": 250.0,
+        "risk": 5.0,
+        "tier": "standard",
+        "placed_at": "2026-12-29 05:14:37 CST",
+        "placed_epoch": 1798492477,
+        "expires_epoch": 1798494277,
+        "entry_ctx": {
+          "chg_1h": 1.85,
+          "chg_15m": 0.28,
+          "btc_4h": 0.05,
+          "btc_trend": "NONE",
+          "btc_price": 48643.6,
+          "btc_corr": 0.712,
+          "atr_pct": 1.43,
+          "cost_ratio": 3.17,
+          "is_extra": false
+        }
+      }
+    ]
+  },
+  "recent_events": [
+    "[2026-12-29 05:15] #4 开仓 ZECUSDT LONG@810.0300 -> #6 挂反向SHORT限价@818.1303 (30m有效)"
+  ],
+  "recent_reviews": []
+}

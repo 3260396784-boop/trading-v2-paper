@@ -26,6 +26,7 @@ from typing import Dict, List, Optional, Tuple
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) trading-v2/1.0"
 
 # Official Binance endpoints
+FAPI_WWW_BASE = "https://www.binance.com"
 FAPI_BASE = "https://fapi.binance.com"
 DATA_API_BASE = "https://data-api.binance.vision"
 ARCHIVE_UM_BASE = "https://data.binance.vision/data/futures/um"
@@ -60,6 +61,7 @@ class BinancePublicClient:
         """Detect which official Binance public endpoint is reachable."""
         candidates = []
         if self.prefer_futures:
+            candidates.append(("fapi", FAPI_WWW_BASE, "/fapi/v1/time"))
             candidates.append(("fapi", FAPI_BASE, "/fapi/v1/time"))
         candidates.append(("data-api", DATA_API_BASE, "/api/v3/time"))
 

@@ -18,6 +18,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: trading-v2-repo-push
+  cancel-in-progress: false
+
 jobs:
   run-paper-trader:
     runs-on: ubuntu-latest

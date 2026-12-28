@@ -1,0 +1,77 @@
+name: "Muse #6 Counter-Limit Runner (15m)"
+
+on:
+  schedule:
+    # Run every 15 minutes to match Muse #6 15m candle sampling & 30m limit expiry
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: "Reset Muse #4/#6 virtual books to $1,400 each (true/false)"
+        required: false
+        default: "false"
+      notify_now:
+        description: "Send Telegram status digest right away (true/false)"
+        required: false
+        default: "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trading-v2-repo-push
+  cancel-in-progress: false
+
+jobs:
+  run-muse-sim6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Muse #6 Counter-Limit Cycle (Frozen Spec)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+        run: |
+          EXTRA_FLAGS=""
+          if [ "${{ github.event.inputs.reset }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --reset"
+          fi
+          if [ "${{ github.event.inputs.notify_now }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --notify-now"
+          fi
+          python -u muse_sim6.py --once $EXTRA_FLAGS
+
+      - name: Publish Muse #6 Report to Job Summary
+        if: always()
+        run: |
+          if [ -f state/MUSE_SIM6_REPORT.md ]; then
+            cat state/MUSE_SIM6_REPORT.md >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Commit updated Muse #6 ledger & web console
+        run: |
+          git config user.name "paper-trader-bot"
+          git config user.email "paper-trader-bot@users.noreply.github.com"
+          git add state/sim46_state.json state/MUSE_SIM6_REPORT.md
+          if [ -f state/sim46_trades.jsonl ]; then
+            git add state/sim46_trades.jsonl
+          fi
+          if [ -f docs/index.html ]; then
+            git add docs/index.html
+          fi
+          if git diff --cached --quiet; then
+            echo "No Muse #6 state changes to commit."
+          else
+            git commit -m "chore(sim6): 15m cycle update $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git pull --rebase origin main || git pull --rebase origin master || true
+            git push
+          fi
