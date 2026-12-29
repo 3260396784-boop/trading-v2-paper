@@ -611,36 +611,72 @@ def process_sleeve(
         hi_20 = max(b["high"] for b in lb_window)
         lo_20 = min(b["low"] for b in lb_window)
 
+        prev_close = closed_candles[idx - 1]["close"] if idx >= 1 else closed_candles[idx]["close"]
+        last_close = closed_candles[idx]["close"]
+        bar_jump_pct = abs(last_close / prev_close - 1.0) * 100.0 if prev_close > 0 else 0.0
+        atr_pct = round((cur_atr / live_price) * 100.0, 2) if live_price > 0 else 0.0
+        live_vs_hi_pct = round((live_price / hi_20 - 1.0) * 100.0, 2) if hi_20 > 0 else 0.0
+        live_vs_lo_pct = round((live_price / lo_20 - 1.0) * 100.0, 2) if lo_20 > 0 else 0.0
+        close_vs_hi_pct = round((last_close / hi_20 - 1.0) * 100.0, 2) if hi_20 > 0 else 0.0
+        close_vs_lo_pct = round((last_close / lo_20 - 1.0) * 100.0, 2) if lo_20 > 0 else 0.0
+
+        # P0 #5: Extreme bad-data / split anomaly guard
+        data_anomaly = (
+            abs(live_vs_hi_pct) > 150.0
+            or abs(live_vs_lo_pct) > 150.0
+            or atr_pct > 45.0
+            or bar_jump_pct > 100.0
+        )
+        if data_anomaly:
+            sig = None
+            sig_label = "⚠️数据异常(已拦截)"
+
         # #44 Dual-Speed 55-bar Donchian resonance indicator (pysystemtrade lesson)
         dual_55 = False
-        if idx >= 56:
+        if not data_anomaly and idx >= 56:
             w55 = closed_candles[idx - 55 : idx]
             hi_55 = max(b["high"] for b in w55)
             lo_55 = min(b["low"] for b in w55)
-            c_close = closed_candles[idx]["close"]
             if raw_sig is not None:
-                if (raw_sig["side"] == "LONG" and c_close > hi_55) or (raw_sig["side"] == "SHORT" and c_close < lo_55):
+                if (raw_sig["side"] == "LONG" and last_close > hi_55) or (raw_sig["side"] == "SHORT" and last_close < lo_55):
                     dual_55 = True
                     if sig is not None:
                         sig_label = f"{raw_sig['side']}(20+55共振)"
+
+        is_new_bar = sleeve["last_processed_bar"].get(sym, 0) < last_closed_ts
+
+        # P0 #5: Signal vs live 20H/20L consistency self-check
+        if not data_anomaly:
+            bear_short_mode = (market == "crypto" and leader_regime == "BEAR")
+            if sig_label.startswith("LONG") and live_vs_hi_pct < 0 and not is_new_bar:
+                sig_label = "昨收LONG(今已回落)"
+            elif sig_label.startswith("SHORT") and live_vs_lo_pct > 0 and not is_new_bar:
+                sig_label = "昨收SHORT(今已反弹)"
+            elif sig_label == "-":
+                if bear_short_mode and live_vs_lo_pct < 0:
+                    sig_label = "盘中破20L(待收盘)"
+                elif not bear_short_mode and live_vs_hi_pct > 0:
+                    sig_label = "盘中破20H(待收盘)"
 
         scan_rows.append(
             {
                 "symbol": sym,
                 "label": HK_NAMES.get(sym, sym),
                 "price": live_price,
-                "atr_pct": round((cur_atr / live_price) * 100.0, 2),
+                "atr_pct": atr_pct,
                 "hi_20": hi_20,
                 "lo_20": lo_20,
-                "vs_hi_pct": round((live_price / hi_20 - 1.0) * 100.0, 2),
-                "vs_lo_pct": round((live_price / lo_20 - 1.0) * 100.0, 2),
+                "vs_hi_pct": live_vs_hi_pct,
+                "vs_lo_pct": live_vs_lo_pct,
+                "close_vs_hi_pct": close_vs_hi_pct,
+                "close_vs_lo_pct": close_vs_lo_pct,
+                "data_anomaly": data_anomaly,
                 "earnings_tag": ern_tag,
                 "dual_55": dual_55,
                 "signal": sig_label,
             }
         )
 
-        is_new_bar = sleeve["last_processed_bar"].get(sym, 0) < last_closed_ts
         sleeve["last_processed_bar"][sym] = last_closed_ts
 
         if (
@@ -807,6 +843,7 @@ def run_all_markets_cycle(state: Dict, crypto_interval: str = "1d") -> Dict:
         stop_new,
     )
 
+    state["last_updated_epoch"] = int(time.time())
     save_state(state)
     try:
         from market_intel import refresh_market_intel_safe
@@ -1055,6 +1092,7 @@ def main():
                 html_body=format_status_digest_html(state),
             )
             state["last_daily_digest_day"] = today_utc
+            state["last_updated_epoch"] = int(time.time())
             save_state(state)
             log_line("Sent daily morning Telegram/Webhook digest.")
 

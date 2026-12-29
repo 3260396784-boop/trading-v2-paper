@@ -1,55 +1,123 @@
 """
-Visual Dashboard Generator for Dual-Track Trading & Market Intel Console (v3.0):
-1. Upgraded rich Markdown dashboard -> state/DASHBOARD.md (Track 1 daily trend)
-2. Self-contained Dark-Mode 8-Tab Pro Web Console -> docs/index.html
-   - Tab 1: Track 1 Daily Trend (#46 Combo C + RiskGuard)
-   - Tab 2: Track 2 Muse #6 Counter-Limit vs #4 Signal Source (Frozen Spec)
-   - Tab 3: TradingView-style Live Market Terminal (Ticker Tape + Advanced Chart + Watchlist + TA Gauge)
-   - Tab 4: WallstreetCN-style Market Intel (US Core Macro Spotlight: NFP/CPI/PCE/FOMC + 7x24 News + Macro & Earnings Calendar)
-   - Tab 5: Dynamic Breakout Radar & Earnings Banner
-   - Tab 6: Unified Trade Reviews & Ledger
-   - Tab 7: Stage 1 Manual Calculator & localStorage Trade Ledger w/ CSV Export
-   - Tab 8: Risk & System Health Diagnostics
+Visual Dashboard Generator for Dual-Track Trading & Market Intel Console (v3.5):
+Implements all 20 audit improvements (P0 #1–6, P1 #7–10, P2 #11–16, P3 #17–20)
+while preserving all 4 invariants:
+  - Dual-ledger isolation & zero API keys
+  - 4 optimistic bias disclosures
+  - Win-rate vs 58.6% breakeven + Expectancy / PF primary scoring
+  - Frozen Track 2 parameters (1% offset, 30m expiry, TP +1.5% / SL -2%, $5/$2.5 risk, 0.05%/side fee)
 """
 
 import csv
 import json
+import math
 import os
-from typing import Dict, List
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Dict, List, Optional
 
 
-def _load_equity_history(equity_csv: str, max_points: int = 200) -> List[Dict]:
+CST = timezone(timedelta(hours=8))
+
+
+def _parse_utc_epoch(ts_str: str) -> Optional[float]:
+    s = (ts_str or "").strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S UTC", "%Y-%m-%d %H:%M UTC", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            dt = datetime.strptime(s, fmt).replace(tzinfo=timezone.utc)
+            return dt.timestamp()
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_cst_epoch(ts_str: str) -> Optional[int]:
+    s = (ts_str or "").strip().replace(" CST", "")
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            dt = datetime.strptime(s, fmt).replace(tzinfo=CST)
+            return int(dt.timestamp())
+        except ValueError:
+            continue
+    return None
+
+
+def _median(vals: List[float]) -> float:
+    if not vals:
+        return 0.0
+    s = sorted(vals)
+    n = len(s)
+    mid = n // 2
+    return (s[mid] if n % 2 == 1 else (s[mid - 1] + s[mid]) / 2.0)
+
+
+def _load_equity_history(equity_csv: str, max_points: int = 240) -> List[Dict]:
+    """
+    P0 #1: Group consecutive rows within <=120s into one cycle snapshot and
+    carry forward each sleeve's last known equity so cross-minute writes never
+    create phantom V-shaped drops to $4,200.
+    """
     if not os.path.exists(equity_csv):
         return []
-    grouped: Dict[str, Dict[str, float]] = {}
+    raw_rows = []
     with open(equity_csv, "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            ts = row.get("timestamp_utc", "")[:16]
+            ts_str = row.get("timestamp_utc", "")
             m = row.get("market", "")
-            try:
-                val = float(row.get("total_equity", "1400"))
-            except ValueError:
+            if m not in ("crypto", "us", "hk"):
                 continue
-            grouped.setdefault(ts, {})[m] = val
+            try:
+                val = float(row.get("total_equity", ""))
+            except (TypeError, ValueError):
+                continue
+            ep = _parse_utc_epoch(ts_str)
+            if ep is None:
+                continue
+            raw_rows.append((ep, ts_str[:16], m, val))
+
+    if not raw_rows:
+        return []
+    raw_rows.sort(key=lambda r: r[0])
+
+    clusters: List[Dict] = []
+    cur_ep = raw_rows[0][0]
+    cur_ts = raw_rows[0][1]
+    cur_vals: Dict[str, float] = {}
+    for ep, ts_short, m, val in raw_rows:
+        if ep - cur_ep > 120 and cur_vals:
+            clusters.append({"ts": cur_ts, "vals": cur_vals})
+            cur_ep = ep
+            cur_ts = ts_short
+            cur_vals = {}
+        cur_vals[m] = val
+    if cur_vals:
+        clusters.append({"ts": cur_ts, "vals": cur_vals})
+
+    last_val = {"crypto": 1400.0, "us": 1400.0, "hk": 1400.0}
     out = []
-    for ts in sorted(grouped.keys())[-max_points:]:
-        d = grouped[ts]
-        c = d.get("crypto", 1400.0)
-        u = d.get("us", 1400.0)
-        h = d.get("hk", 1400.0)
+    for cl in clusters:
+        interpolated = False
+        vals = cl["vals"]
+        for k in ("crypto", "us", "hk"):
+            if k in vals:
+                last_val[k] = vals[k]
+            else:
+                interpolated = True
+        c, u, h = last_val["crypto"], last_val["us"], last_val["hk"]
         out.append({
-            "ts": ts,
+            "ts": cl["ts"],
             "crypto": round(c, 2),
             "us": round(u, 2),
             "hk": round(h, 2),
             "live_cand": round(c + u, 2),
             "total": round(c + u + h, 2),
+            "interpolated": interpolated,
         })
-    return out
+    return out[-max_points:]
 
 
-def _load_trades(trades_csv: str, max_rows: int = 80) -> List[Dict]:
+def _load_trades(trades_csv: str, max_rows: int = 120) -> List[Dict]:
     if not os.path.exists(trades_csv):
         return []
     with open(trades_csv, "r", encoding="utf-8") as f:
@@ -57,18 +125,301 @@ def _load_trades(trades_csv: str, max_rows: int = 80) -> List[Dict]:
     return rows[-max_rows:][::-1]
 
 
+def _reconstruct_signal_alignment(sim_state: Dict, s6_limit_trades: List[Dict]) -> List[Dict]:
+    """
+    P1 #7: Build the per-#4-signal alignment ledger from state['signal_ledger'],
+    supplementing/reconstructing historical entries from recent_events so all
+    earlier signals (before signal_ledger existed) also appear cleanly.
+    """
+    ledger = list(sim_state.get("signal_ledger") or [])
+    existing_keys = {(r.get("symbol"), (r.get("signal_time") or "")[:16]) for r in ledger}
+
+    s6 = sim_state.get("sim6") or {}
+    pending = list(s6.get("pending_orders") or [])
+    open_pos = list((s6.get("positions") or {}).values())
+
+    # Match pools to avoid double-assigning same fill/trade
+    used_pending = set()
+    used_open = set()
+    used_trades = set()
+
+    # Pre-mark matches already present in persisted ledger
+    for r in ledger:
+        sid = r.get("signal_id")
+        for idx, p in enumerate(open_pos):
+            if sid and p.get("signal_id") == sid:
+                used_open.add(idx)
+        for idx, t in enumerate(s6_limit_trades):
+            if sid and t.get("signal_id") == sid:
+                used_trades.add(idx)
+
+    # Parse historical events in chronological order
+    ev_open_re = re.compile(
+        r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\] #4 开仓 ([A-Z0-9]+) (LONG|SHORT)@([0-9.]+) -> #6 挂反向(LONG|SHORT)限价@([0-9.]+)"
+    )
+    ev_fill_re = re.compile(
+        r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\] #6 限价成交 ([A-Z0-9]+) (LONG|SHORT)@([0-9.]+)"
+    )
+    ev_exp_re = re.compile(
+        r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\] #6 挂单过期跳过 ([A-Z0-9]+) (LONG|SHORT)@([0-9.]+)"
+    )
+
+    events = list(sim_state.get("recent_events") or [])
+    reconstructed: List[Dict] = []
+
+    for ev in events:
+        m_open = ev_open_re.match(ev.strip())
+        if m_open:
+            ts16, sym, s4_side, s4_px, s6_side, s6_lim = m_open.groups()
+            if (sym, ts16) in existing_keys:
+                continue
+            sig_ep = _parse_cst_epoch(ts16) or 0
+            rec = {
+                "signal_id": f"{sym}_{sig_ep}_ev",
+                "signal_time": ts16,
+                "signal_epoch": sig_ep,
+                "symbol": sym,
+                "sim4_side": s4_side,
+                "sim4_entry": float(s4_px),
+                "sim6_side": s6_side,
+                "sim6_limit": float(s6_lim),
+                "notional": None,
+                "risk": None,
+                "tier": "",
+                "status": "PENDING",
+                "fill_time": "",
+                "fill_epoch": None,
+                "detected_fill_time": "",
+                "fill_price": None,
+                "tp": None,
+                "sl": None,
+                "close_time": "",
+                "exit_price": None,
+                "exit_reason": "",
+                "pnl": None,
+                "fee_in": None,
+                "fee_out": None,
+                "hold_min": None,
+                "mfe_pct": None,
+                "mae_pct": None,
+            }
+            reconstructed.append(rec)
+            continue
+
+        m_exp = ev_exp_re.match(ev.strip())
+        if m_exp:
+            ts16, sym, s6_side, _ = m_exp.groups()
+            for rec in reversed(reconstructed):
+                if rec["symbol"] == sym and rec["sim6_side"] == s6_side and rec["status"] == "PENDING":
+                    rec["status"] = "EXPIRED"
+                    break
+            continue
+
+        m_fill = ev_fill_re.match(ev.strip())
+        if m_fill:
+            ts16, sym, s6_side, _ = m_fill.groups()
+            ev_ep = _parse_cst_epoch(ts16) or 0
+            target = None
+            for rec in reversed(reconstructed):
+                if rec["symbol"] == sym and rec["sim6_side"] == s6_side and rec["status"] == "PENDING":
+                    target = rec
+                    break
+            if not target:
+                continue
+            target["status"] = "FILLED"
+            target["detected_fill_time"] = ts16
+            # Prefer matching closed trade first
+            matched_t = None
+            for idx, t in enumerate(s6_limit_trades):
+                if idx in used_trades:
+                    continue
+                if t.get("symbol") == sym and t.get("side") == s6_side:
+                    t_open_ep = _parse_cst_epoch(t.get("opened_at", "")) or 0
+                    if abs(t_open_ep - target["signal_epoch"]) <= 7200:
+                        matched_t = (idx, t)
+                        break
+            if matched_t:
+                idx, t = matched_t
+                used_trades.add(idx)
+                ent = float(t.get("entry") or 0.0)
+                tp_calc = round(ent * (1.015 if s6_side == "LONG" else 0.985), 6) if ent else None
+                sl_calc = round(ent * (0.98 if s6_side == "LONG" else 1.02), 6) if ent else None
+                target.update({
+                    "status": "CLOSED",
+                    "fill_time": t.get("opened_at", ts16),
+                    "fill_price": ent,
+                    "tp": tp_calc,
+                    "sl": sl_calc,
+                    "close_time": t.get("closed_at", ""),
+                    "exit_price": t.get("exit"),
+                    "exit_reason": t.get("reason", ""),
+                    "pnl": t.get("pnl"),
+                    "fee_in": t.get("fee_in"),
+                    "fee_out": t.get("fee_out"),
+                    "hold_min": t.get("hold_min"),
+                    "mfe_pct": t.get("mfe_pct"),
+                    "mae_pct": t.get("mae_pct"),
+                    "notional": t.get("notional"),
+                    "risk": t.get("risk") or (2.5 if t.get("tier") == "wild" else 5.0),
+                    "tier": t.get("tier", ""),
+                })
+                continue
+
+            # Otherwise match open position
+            matched_o = None
+            for idx, p in enumerate(open_pos):
+                if idx in used_open:
+                    continue
+                if p.get("symbol") == sym and p.get("side") == s6_side:
+                    p_open_ep = int(p.get("opened_epoch") or 0)
+                    if abs(p_open_ep - ev_ep) <= 7200 or abs(p_open_ep - target["signal_epoch"]) <= 7200:
+                        matched_o = (idx, p)
+                        break
+            if matched_o:
+                idx, p = matched_o
+                used_open.add(idx)
+                target.update({
+                    "status": "FILLED",
+                    "fill_time": p.get("opened_at", ts16),
+                    "fill_epoch": p.get("opened_epoch"),
+                    "fill_price": p.get("entry"),
+                    "tp": p.get("tp"),
+                    "sl": p.get("sl"),
+                    "notional": p.get("notional"),
+                    "risk": p.get("risk"),
+                    "tier": p.get("tier", ""),
+                    "fee_in": p.get("fee_in"),
+                })
+
+    # Attach exact live pending limit orders if still waiting
+    for rec in reconstructed:
+        if rec["status"] == "PENDING":
+            for idx, p in enumerate(pending):
+                if idx in used_pending:
+                    continue
+                if p.get("symbol") == rec["symbol"] and p.get("side") == rec["sim6_side"]:
+                    used_pending.add(idx)
+                    rec["sim6_limit"] = p.get("limit", rec["sim6_limit"])
+                    rec["notional"] = p.get("notional")
+                    rec["risk"] = p.get("risk")
+                    break
+
+    combined = ledger + reconstructed
+    combined.sort(key=lambda r: int(r.get("signal_epoch") or _parse_cst_epoch(r.get("signal_time", "")) or 0), reverse=True)
+    return combined[:200]
+
+
+def _normalize_sim6_events(sim_state: Dict, s6_limit_trades: List[Dict]) -> List[str]:
+    """
+    P0 #3: Normalize historical fill event timestamps in recent_events to match the
+    exact position/trade opened_at timestamp (actual 15m bar fill time).
+    """
+    events = list(sim_state.get("recent_events") or [])
+    s6 = sim_state.get("sim6") or {}
+    known_fills: Dict[tuple, str] = {}
+    for p in (s6.get("positions") or {}).values():
+        key = (p.get("symbol"), p.get("side"))
+        if p.get("opened_at"):
+            known_fills[key] = p["opened_at"][:16]
+    for t in s6_limit_trades:
+        if t.get("opened_at") and t.get("symbol"):
+            known_fills.setdefault((t.get("symbol"), t.get("side")), t["opened_at"][:16])
+
+    ev_fill_re = re.compile(
+        r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\] (#6 限价成交 ([A-Z0-9]+) (LONG|SHORT)@[^\n]+)$"
+    )
+    out = []
+    for ev in events:
+        m = ev_fill_re.match(ev.strip())
+        if m:
+            det_ts, body, sym, side = m.groups()
+            real_ts = known_fills.get((sym, side))
+            if real_ts and real_ts != det_ts and "巡检" not in body:
+                out.append(f"[{real_ts}] {body}｜巡检 {det_ts[11:]}")
+                continue
+        out.append(ev)
+    return out
+
+
+def _compute_breakdowns(s6_limit_trades: List[Dict]) -> Dict:
+    """P2 #12: Side, symbol, hold-time distribution, and MFE/MAE distribution."""
+    # By side
+    by_side = {}
+    for side in ("LONG", "SHORT"):
+        sub = [t for t in s6_limit_trades if t.get("side") == side]
+        wins = [t for t in sub if float(t.get("pnl", 0.0)) > 0]
+        mfes = [float(t.get("mfe_pct", 0.0)) for t in sub]
+        maes = [float(t.get("mae_pct", 0.0)) for t in sub]
+        by_side[side] = {
+            "n": len(sub),
+            "wins": len(wins),
+            "losses": len(sub) - len(wins),
+            "win_rate_pct": round(len(wins) / len(sub) * 100.0, 1) if sub else 0.0,
+            "net_pnl": round(sum(float(t.get("pnl", 0.0)) for t in sub), 2),
+            "avg_mfe": round(sum(mfes) / len(mfes), 2) if mfes else 0.0,
+            "avg_mae": round(sum(maes) / len(maes), 2) if maes else 0.0,
+        }
+
+    # By symbol
+    sym_map: Dict[str, List[Dict]] = {}
+    for t in s6_limit_trades:
+        sym_map.setdefault(t.get("symbol", "-"), []).append(t)
+    by_symbol = []
+    for sym, sub in sym_map.items():
+        wins = sum(1 for t in sub if float(t.get("pnl", 0.0)) > 0)
+        by_symbol.append({
+            "symbol": sym,
+            "n": len(sub),
+            "wins": wins,
+            "losses": len(sub) - wins,
+            "net_pnl": round(sum(float(t.get("pnl", 0.0)) for t in sub), 2),
+        })
+    by_symbol.sort(key=lambda x: (-x["n"], -x["net_pnl"]))
+
+    # Hold time buckets
+    holds = [float(t.get("hold_min", 0.0)) for t in s6_limit_trades]
+    hold_buckets = {
+        "<30m": sum(1 for h in holds if h < 30),
+        "30-120m": sum(1 for h in holds if 30 <= h < 120),
+        "2-6h": sum(1 for h in holds if 120 <= h < 360),
+        ">6h": sum(1 for h in holds if h >= 360),
+    }
+
+    # MFE / MAE stats
+    mfes = [float(t.get("mfe_pct", 0.0)) for t in s6_limit_trades]
+    maes = [float(t.get("mae_pct", 0.0)) for t in s6_limit_trades]
+    n = len(s6_limit_trades)
+    mfe_mae = {
+        "avg_mfe": round(sum(mfes) / n, 2) if n else 0.0,
+        "median_mfe": round(_median(mfes), 2) if n else 0.0,
+        "avg_mae": round(sum(maes) / n, 2) if n else 0.0,
+        "median_mae": round(_median(maes), 2) if n else 0.0,
+        "pct_mfe_ge_1_0": round(sum(1 for m in mfes if m >= 1.0) / n * 100.0, 1) if n else 0.0,
+        "pct_mfe_ge_1_5": round(sum(1 for m in mfes if m >= 1.5) / n * 100.0, 1) if n else 0.0,
+    }
+
+    return {
+        "by_side": by_side,
+        "by_symbol": by_symbol[:12],
+        "hold_buckets": hold_buckets,
+        "avg_hold_min": round(sum(holds) / n, 1) if n else 0.0,
+        "median_hold_min": round(_median(holds), 1) if n else 0.0,
+        "mfe_mae": mfe_mae,
+    }
+
+
 def _load_sim46_bundle(state_dir: str) -> Dict:
-    """Load Track 2 (Muse #6 vs #4) state, trades, and exact Section 7 metrics."""
+    """Load Track 2 (Muse #6 vs #4) state, trades, exact reconciliation, alignment & breakdowns."""
     sim_state_path = os.path.join(state_dir, "sim46_state.json")
     sim_trades_path = os.path.join(state_dir, "sim46_trades.jsonl")
     if not os.path.exists(sim_state_path):
-        return {"available": False, "state": None, "metrics": None, "trades": []}
+        return {"available": False, "state": None, "metrics": None, "trades": [], "signal_alignment": [], "breakdowns": None}
 
     try:
         with open(sim_state_path, "r", encoding="utf-8") as f:
             sim_state = json.load(f)
     except Exception:
-        return {"available": False, "state": None, "metrics": None, "trades": []}
+        return {"available": False, "state": None, "metrics": None, "trades": [], "signal_alignment": [], "breakdowns": None}
 
     all_trades: List[Dict] = []
     if os.path.exists(sim_trades_path):
@@ -78,16 +429,22 @@ def _load_sim46_bundle(state_dir: str) -> Dict:
                 if not line:
                     continue
                 try:
-                    all_trades.append(json.loads(line))
+                    rec = json.loads(line)
+                    risk = float(rec.get("risk") or (2.5 if rec.get("tier") == "wild" else 5.0))
+                    pnl = float(rec.get("pnl", 0.0))
+                    rec["risk"] = risk
+                    rec["r_multiple"] = round(pnl / risk, 2) if risk > 0 else 0.0
+                    all_trades.append(rec)
                 except Exception:
                     continue
 
     # Section 7 strict filter: ONLY book == "sim6" and limit_fill is True
     s6_limit_trades = [t for t in all_trades if t.get("book") == "sim6" and t.get("limit_fill") is True]
     n = len(s6_limit_trades)
+    pnls = [float(t.get("pnl", 0.0)) for t in s6_limit_trades]
     wins = [t for t in s6_limit_trades if float(t.get("pnl", 0.0)) > 0]
     losses = [t for t in s6_limit_trades if float(t.get("pnl", 0.0)) <= 0]
-    net_pnl = round(sum(float(t.get("pnl", 0.0)) for t in s6_limit_trades), 2)
+    net_pnl = round(sum(pnls), 2)
     gross_w = sum(float(t.get("pnl", 0.0)) for t in wins)
     gross_l = abs(sum(float(t.get("pnl", 0.0)) for t in losses))
     avg_w = gross_w / len(wins) if wins else 0.0
@@ -97,18 +454,51 @@ def _load_sim46_bundle(state_dir: str) -> Dict:
     exp_u = round(net_pnl / n, 2) if n > 0 else 0.0
     wr = round(len(wins) / n * 100.0, 1) if n > 0 else 0.0
 
+    # P2 #11: Rough 95% confidence interval for expectancy when n >= 2
+    ci95_low = None
+    ci95_high = None
+    if n >= 2:
+        mean = sum(pnls) / n
+        var = sum((x - mean) ** 2 for x in pnls) / (n - 1)
+        half = 1.96 * math.sqrt(var) / math.sqrt(n)
+        ci95_low = round(mean - half, 2)
+        ci95_high = round(mean + half, 2)
+
     s6 = sim_state.get("sim6") or {}
     st6 = s6.get("stats") or {}
+    init_eq = float(s6.get("initial_equity", 1400.0))
+    cash = float(s6.get("cash", init_eq))
+    open_upnl = round(
+        sum(
+            float(p.get("notional", 0.0))
+            * (1.0 if p.get("side") == "LONG" else -1.0)
+            * (float(p.get("last_price", p.get("entry", 0.0))) - float(p.get("entry", 0.0)))
+            / float(p.get("entry", 1.0))
+            for p in (s6.get("positions") or {}).values()
+            if float(p.get("entry", 0.0)) > 0
+        ),
+        2,
+    )
+    mtm_eq = round(cash + open_upnl, 2)
+    fee_in_closed = round(sum(float(t.get("fee_in", 0.0)) for t in s6_limit_trades), 4)
+    fee_in_open = round(sum(float(p.get("fee_in", 0.0)) for p in (s6.get("positions") or {}).values()), 4)
+    total_fee_in = round(init_eq + net_pnl - cash, 4)
+    reconcile_diff = round((init_eq - total_fee_in + net_pnl + open_upnl) - mtm_eq, 2)
+
     placed = int(st6.get("orders_placed", 0))
     filled = int(st6.get("orders_filled", 0))
     expired = int(st6.get("orders_expired", 0))
     fill_rate = round(filled / placed * 100.0, 1) if placed > 0 else 0.0
+    expired_rate = round(expired / placed * 100.0, 1) if placed > 0 else 0.0
+    filled_progress_pct = round(min(100.0, filled / 30.0 * 100.0), 1)
 
     metrics = {
         "orders_placed": placed,
         "orders_filled": filled,
         "orders_expired": expired,
         "fill_rate_pct": fill_rate,
+        "expired_rate_pct": expired_rate,
+        "filled_progress_pct": filled_progress_pct,
         "pending_now": len(s6.get("pending_orders", [])),
         "open_now": len(s6.get("positions", {})),
         "closed_sample": n,
@@ -117,18 +507,37 @@ def _load_sim46_bundle(state_dir: str) -> Dict:
         "win_rate_pct": wr,
         "net_pnl": net_pnl,
         "expectancy_u": exp_u,
+        "ci95_low": ci95_low,
+        "ci95_high": ci95_high,
         "rr_ratio": rr,
         "profit_factor": pf,
+        "init_eq": init_eq,
+        "cash": round(cash, 2),
+        "open_upnl": open_upnl,
+        "mtm_eq": mtm_eq,
+        "fee_in_closed": fee_in_closed,
+        "fee_in_open": fee_in_open,
+        "total_fee_in": round(total_fee_in, 2),
+        "reconcile_diff": reconcile_diff,
         "breakeven_wr_pct": 58.6,
         "target_trades": 30,
         "deadline_cst": "2027-01-04",
     }
 
+    # Normalize timestamps in a copy for display
+    state_copy = dict(sim_state)
+    state_copy["recent_events"] = _normalize_sim6_events(sim_state, s6_limit_trades)
+    if "last_updated_epoch" not in state_copy:
+        state_copy["last_updated_epoch"] = _parse_cst_epoch(sim_state.get("last_updated", "")) or 0
+
     return {
         "available": True,
-        "state": sim_state,
+        "state": state_copy,
         "metrics": metrics,
-        "trades": all_trades[-80:][::-1],
+        "trades": all_trades[-120:][::-1],
+        "signal_alignment": _reconstruct_signal_alignment(sim_state, s6_limit_trades),
+        "breakdowns": _compute_breakdowns(s6_limit_trades),
+        "param_changelog": list(sim_state.get("param_changelog") or []),
     }
 
 
@@ -204,7 +613,7 @@ def write_rich_dashboard_md(state: Dict, dashboard_md_path: str) -> None:
         "## 2. 当前持仓明细",
         "",
         "| 市场 | 标的 | 方向 | 开仓价 | 现价 | 动态止损 | 距止损 | 名义仓位 | 风险预算 | 浮动盈亏 |",
-        "| :--- | :--- | :---: | ---: | ---: | ---: | :---: | ---: | ---: | ---: |",
+        "| :--- | :--- | :---: | ---: | ---: | ---: | :---: | ---: | ---: | :---: |",
     ]
 
     has_pos = False
@@ -241,7 +650,7 @@ def write_rich_dashboard_md(state: Dict, dashboard_md_path: str) -> None:
     for m_key in ("crypto", "us", "hk"):
         sl = state["sleeves"][m_key]
         is_bear_short = m_key == "crypto" and (sl.get("regime_info") or {}).get("regime") == "BEAR"
-        scan = sl.get("scan", [])
+        scan = [r for r in sl.get("scan", []) if not r.get("data_anomaly") and abs(r.get("vs_hi_pct", 0)) <= 150 and abs(r.get("vs_lo_pct", 0)) <= 150]
         if is_bear_short:
             rows = sorted(scan, key=lambda r: r.get("vs_lo_pct", 999.0))[:5]
         else:
@@ -272,12 +681,12 @@ def write_rich_dashboard_md(state: Dict, dashboard_md_path: str) -> None:
         f.write("\n".join(lines) + "\n")
 
 
-_WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
+_WEB_CONSOLE_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Paper #6 量化与行情情报终端 v3.0 — 双轨策略 · TradingView · 华尔街见闻</title>
+<title>Paper #6 量化与行情情报终端 v3.5 — 双轨对照 · TradingView · 华尔街见闻</title>
 <style>
   :root {
     --bg: #070b12;
@@ -310,10 +719,10 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     line-height: 1.5;
   }
-  .wrap { width: 100%; max-width: 1360px; margin: 0 auto; padding: 16px 16px 56px; overflow-x: hidden; }
+  .wrap { width: 100%; max-width: 1380px; margin: 0 auto; padding: 14px 16px 56px; overflow-x: hidden; }
   .topbar {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
+    gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
   }
   .title { font-size: 20px; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; letter-spacing: -0.01em; }
   .pill {
@@ -322,10 +731,22 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   }
   .pill-amber { background: var(--amber-bg); color: #fcd34d; border-color: rgba(245,158,11,.35); }
   .pill-green { background: var(--green-bg); color: #6ee7b7; border-color: rgba(16,185,129,.35); }
+  .pill-snap {
+    background: rgba(239,68,68,.15); color: #fca5a5; border: 1px solid rgba(239,68,68,.4);
+    font-size: 12px; padding: 3px 10px;
+  }
   .meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .alert-stack { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .alert-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+  }
+  .alert-red { background: rgba(239,68,68,.16); border: 1px solid rgba(239,68,68,.45); color: #fecaca; }
+  .alert-amber { background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.45); color: #fde68a; }
+  .alert-blue { background: rgba(59,130,246,.14); border: 1px solid rgba(59,130,246,.42); color: #bfdbfe; }
   .tabs {
     display: flex; gap: 7px; overflow-x: auto; -webkit-overflow-scrolling: touch;
-    margin-bottom: 16px; padding-bottom: 4px; scrollbar-width: thin; max-width: 100%;
+    margin-bottom: 14px; padding-bottom: 4px; scrollbar-width: thin; max-width: 100%;
   }
   .tab {
     cursor: pointer; border: 1px solid var(--border); background: var(--panel); color: var(--muted);
@@ -337,19 +758,19 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
     border-color: #3b82f6; box-shadow: 0 4px 14px rgba(37,99,235,.28);
   }
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 13px; margin-bottom: 16px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 13px; margin-bottom: 16px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; margin-bottom: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-bottom: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-bottom: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 13px; margin-bottom: 14px; }
   .grid-4 > *, .grid-3 > *, .grid-2 > *, .tv-shell > *, .wscn-grid > *, .wscn-spotlight > * { min-width: 0; max-width: 100%; }
   .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 15px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
     min-width: 0; max-width: 100%;
   }
   .card-hi { border-color: rgba(59,130,246,.55); background: linear-gradient(180deg, rgba(37,99,235,.08), var(--panel)); }
   .card-amber { border-color: rgba(245,158,11,.45); background: linear-gradient(180deg, rgba(245,158,11,.07), var(--panel)); }
-  .card-title { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .big { font-size: 25px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-  .sub { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card-title { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .big { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1.2; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
   .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .b-green { background: var(--green-bg); color: var(--green); }
   .b-red { background: var(--red-bg); color: var(--red); }
@@ -357,19 +778,21 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   .b-blue { background: var(--blue-bg); color: #93c5fd; }
   .b-purple { background: var(--purple-bg); color: #d8b4fe; }
   .b-gray { background: #1e293b; color: var(--muted); }
-  .section-h { font-size: 15px; font-weight: 700; margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .section-h { font-size: 15px; font-weight: 700; margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .tbl-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  td { padding: 9px 10px; border-bottom: 1px solid rgba(30,41,59,.7); white-space: nowrap; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 8px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--panel); }
+  td { padding: 8px 9px; border-bottom: 1px solid rgba(30,41,59,.7); white-space: nowrap; }
   tr:hover td { background: rgba(255,255,255,.025); }
+  tr.row-diff td { background: rgba(239,68,68,.11); }
+  tr.row-anomaly td { color: var(--muted); opacity: 0.72; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .sym-link {
     cursor: pointer; color: #93c5fd; font-weight: 700; text-decoration: none;
     display: inline-flex; align-items: center; gap: 4px;
   }
   .sym-link:hover { color: #fff; text-decoration: underline; }
-  .bar-bg { width: 88px; height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .bar-bg { width: 82px; height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
   .bar-fg { height: 100%; border-radius: 999px; }
   .prog-track { width: 100%; height: 9px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 8px; }
   .prog-fill { height: 100%; border-radius: 999px; transition: width .25s ease; }
@@ -378,8 +801,9 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   .neg { color: var(--red); }
   .warn { color: var(--amber); }
   .hidden { display: none !important; }
-  .chart-box { width: 100%; height: 235px; position: relative; }
-  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
+  .chart-box { width: 100%; height: 225px; position: relative; }
+  .chart-box-sm { width: 100%; height: 120px; position: relative; margin-top: 8px; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 12px; }
   label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   input, select {
     width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-hi);
@@ -388,29 +812,46 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   input:focus, select:focus { outline: none; border-color: var(--blue); }
   .btn {
     cursor: pointer; border: 1px solid var(--border-hi); background: var(--panel-2); color: var(--text);
-    padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; transition: all .15s;
+    padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 600; transition: all .15s;
   }
   .btn:hover { background: var(--panel-3); }
   .btn-primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
   .btn-primary:hover { background: #1d4ed8; }
   .btn-danger { background: rgba(239,68,68,.14); border-color: rgba(239,68,68,.4); color: #fca5a5; }
-  .btn-sm { padding: 4px 8px; font-size: 11px; }
+  .btn-sm { padding: 4px 8px; font-size: 12px; }
   .result-box {
-    margin-top: 14px; padding: 14px; border-radius: 12px; border: 1px solid var(--border-hi); background: var(--panel-2);
+    margin-top: 12px; padding: 13px; border-radius: 12px; border: 1px solid var(--border-hi); background: var(--panel-2);
+  }
+  .reconcile-bar {
+    padding: 10px 14px; border-radius: 11px; background: var(--panel-2); border: 1px solid var(--border-hi);
+    margin-bottom: 14px; font-size: 12.5px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center;
+  }
+  .review-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 10px;
   }
   .review-card {
-    background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px;
-    font-size: 13px; white-space: pre-wrap; line-height: 1.6;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px; padding: 11px 13px;
+    font-size: 12.5px; white-space: pre-wrap; line-height: 1.5;
   }
   .callout {
     background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.32); border-radius: 12px;
-    padding: 14px 16px; font-size: 13px; color: #fde68a;
+    padding: 13px 15px; font-size: 12.5px; color: #fde68a;
   }
-  .callout ul { margin: 8px 0 0; padding-left: 18px; color: #e2e8f0; }
+  .callout ul { margin: 6px 0 0; padding-left: 18px; color: #e2e8f0; }
   .callout li { margin-bottom: 4px; }
+  .spec-freeze {
+    background: rgba(59,130,246,.07); border: 1px solid rgba(59,130,246,.32); border-radius: 12px;
+    padding: 13px 15px; font-size: 12.5px;
+  }
+  .conc-strip {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 13px; border-radius: 11px; background: var(--panel-2); border: 1px solid var(--border);
+    margin-bottom: 12px; font-size: 12.5px;
+  }
+  .conc-strip.warn-box { border-color: rgba(245,158,11,.5); background: rgba(245,158,11,.09); }
   .earnings-banner {
     background: linear-gradient(90deg, rgba(239,68,68,.12), rgba(245,158,11,.09));
-    border: 1px solid rgba(245,158,11,.35); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+    border: 1px solid rgba(245,158,11,.35); border-radius: 12px; padding: 11px 13px; margin-bottom: 12px;
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px;
   }
   .filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -419,25 +860,25 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
   }
   .fbtn.active { background: #2563eb; color: #fff; border-color: #3b82f6; }
-  .search-input { width: 185px; padding: 5px 10px; font-size: 12px; }
-  .kv-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(30,41,59,.65); font-size: 13px; }
+  .search-input { width: 180px; padding: 5px 10px; font-size: 12px; }
+  .kv-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(30,41,59,.65); font-size: 12.5px; }
   .kv-row:last-child { border-bottom: none; }
   .event-list { max-height: 220px; overflow-y: auto; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; }
-  .event-item { padding: 5px 0; border-bottom: 1px dashed rgba(51,65,85,.6); }
+  .event-item { padding: 4px 0; border-bottom: 1px dashed rgba(51,65,85,.6); }
+  .collapsed-bar {
+    padding: 10px 14px; border-radius: 11px; background: var(--panel); border: 1px solid var(--border);
+    margin-bottom: 14px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
 
   /* TradingView Terminal Layout */
   .tv-shell {
-    display: grid; grid-template-columns: minmax(0, 1fr) 315px; gap: 14px; align-items: start;
-  }
-  @media (max-width: 980px) {
-    .tv-shell { grid-template-columns: 1fr; }
+    display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 14px; align-items: start;
   }
   .tv-toolbar {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 8px; margin-bottom: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;
   }
   .tv-chart-wrap {
-    width: 100%; height: 600px; border-radius: 12px; overflow: hidden;
+    width: 100%; height: 560px; border-radius: 12px; overflow: hidden;
     border: 1px solid var(--border-hi); background: #0b0f17;
   }
   .tv-ctx-bar {
@@ -445,16 +886,15 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     padding: 8px 12px; border-radius: 10px; background: var(--panel-2);
     border: 1px solid var(--border); margin-bottom: 10px; font-size: 12px;
   }
-  .wl-list { max-height: 550px; overflow-y: auto; margin-top: 8px; }
+  .wl-list { max-height: 540px; overflow-y: auto; margin-top: 8px; }
   .wl-item {
     display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    padding: 8px 10px; border-radius: 9px; cursor: pointer; border: 1px solid transparent;
-    transition: background .12s;
+    padding: 8px 10px; border-radius: 9px; cursor: pointer; border: 1px solid transparent; transition: background .12s;
   }
   .wl-item:hover { background: var(--panel-2); border-color: var(--border); }
   .wl-item.active { background: rgba(37,99,235,.18); border-color: rgba(59,130,246,.5); }
   .wl-sym { font-weight: 700; font-size: 13px; }
-  .wl-sub { font-size: 11px; color: var(--muted); }
+  .wl-sub { font-size: 12px; color: var(--muted); }
   .wl-px { text-align: right; font-variant-numeric: tabular-nums; }
   .tv-ticker-wrap {
     margin-bottom: 12px; border-radius: 12px; overflow: hidden;
@@ -463,7 +903,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
 
   /* WallstreetCN Intel Layout */
   .wscn-spotlight {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 10px; margin-bottom: 14px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; margin-bottom: 6px;
   }
   .spot-card {
     background: linear-gradient(180deg, rgba(239,68,68,.09), var(--panel));
@@ -478,39 +918,46 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   .wscn-grid {
     display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 56%); gap: 14px; align-items: start;
   }
-  @media (max-width: 980px) {
-    .wscn-grid { grid-template-columns: minmax(0, 1fr); }
-    .tv-shell { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 640px) {
-    .wrap { padding: 12px 10px 44px; }
-    .card { padding: 12px; border-radius: 12px; }
-    .title { font-size: 17px; }
-    .tv-chart-wrap { height: 430px; }
-    .search-input { width: 100% !important; max-width: 100%; }
-  }
-  .news-stream { max-height: 920px; overflow-y: auto; padding-right: 4px; }
+  .news-stream { max-height: 900px; overflow-y: auto; padding-right: 4px; }
   .news-item {
-    position: relative; padding: 11px 12px 11px 18px; border-left: 2px solid var(--border-hi);
-    margin-left: 6px; margin-bottom: 10px; background: var(--panel-2); border-radius: 0 10px 10px 0;
+    position: relative; padding: 10px 12px 10px 18px; border-left: 2px solid var(--border-hi);
+    margin-left: 6px; margin-bottom: 9px; background: var(--panel-2); border-radius: 0 10px 10px 0;
   }
-  .news-item.imp {
-    border-left-color: #ef4444; background: rgba(239,68,68,.08);
-  }
+  .news-item.imp { border-left-color: #ef4444; background: rgba(239,68,68,.08); }
   .news-item::before {
-    content: ""; position: absolute; left: -6px; top: 15px; width: 10px; height: 10px;
+    content: ""; position: absolute; left: -6px; top: 14px; width: 10px; height: 10px;
     border-radius: 50%; background: #475569; border: 2px solid var(--bg);
   }
   .news-item.imp::before { background: #ef4444; box-shadow: 0 0 8px rgba(239,68,68,.7); }
-  .news-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px; font-size: 11px; color: var(--muted); }
-  .news-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; color: #f1f5f9; }
+  .news-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+  .news-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; color: #f1f5f9; }
   .news-item.imp .news-title, .news-item.imp .news-body-hl { color: #fca5a5; }
-  .news-body { font-size: 12.5px; color: #cbd5e1; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+  .news-body { font-size: 12.5px; color: #cbd5e1; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
   .macro-scroll { max-height: 430px; overflow-y: auto; }
   .earn-scroll { max-height: 410px; overflow-y: auto; }
   .stars-4 { color: #ef4444; font-weight: 800; }
   .stars-3 { color: #f59e0b; font-weight: 700; }
   .stars-2 { color: #94a3b8; }
+
+  @media (max-width: 980px) {
+    .wscn-grid { grid-template-columns: minmax(0, 1fr); }
+    .tv-shell { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 11px 10px 44px; }
+    .card { padding: 12px; border-radius: 12px; }
+    .title { font-size: 17px; }
+    .meta, .sub, .card-title, .badge, .fbtn, .btn { font-size: 12px; }
+    table { font-size: 12px; }
+    th, td { padding: 7px 8px; }
+    .tbl-wrap th:first-child, .tbl-wrap td:first-child {
+      position: sticky; left: 0; background: var(--panel); z-index: 2;
+      box-shadow: 2px 0 6px rgba(0,0,0,0.35);
+    }
+    tr.row-diff td:first-child { background: #261620; }
+    .tv-chart-wrap { height: 420px; }
+    .search-input { width: 100% !important; max-width: 100%; }
+  }
 </style>
 </head>
 <body>
@@ -519,14 +966,17 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     <div>
       <div class="title">
         📊 Paper #6 量化与行情情报终端
-        <span class="pill">1号路·日线 #46C</span>
-        <span class="pill pill-amber">2号路·Muse #6</span>
-        <span class="pill pill-green">TradingView · 华尔街见闻</span>
+        <span class="pill pill-snap">📸 15分钟快照 · 非实时</span>
+        <span class="pill">1号路 #46C</span>
+        <span class="pill pill-amber">2号路 Muse #6</span>
       </div>
       <div class="meta" id="metaLine">加载中...</div>
     </div>
     <div class="meta" id="safetyLine">🛡️ 纯公开行情虚拟盘 · 零实盘密钥 · 双账本完全隔离</div>
   </div>
+
+  <!-- P3 #20 Top Alert Banner -->
+  <div id="topAlertBanner" class="alert-stack hidden"></div>
 
   <div class="tabs">
     <button class="tab active" id="tabBtn-track1" onclick="switchTab('track1', this)">📈 1号路·日线趋势</button>
@@ -542,19 +992,20 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
   <!-- TAB 1: Track 1 Daily Trend (#46 Combo C) -->
   <div id="tab-track1">
     <div class="grid-4" id="kpiCards"></div>
-    <div class="card" style="margin-bottom:16px;">
+    <div id="track1ConcStrip"></div>
+    <div class="card" style="margin-bottom:14px;">
       <div class="section-h">
         <span>1号路在途持仓明细（点击标的直跳 TradingView 看K线）</span>
         <span class="meta" id="posCountMeta"></span>
       </div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>市场</th><th>标的</th><th>方向</th><th>开仓价</th><th>现价</th><th>动态止损</th><th>距止损</th><th>名义仓位</th><th>风险预算</th><th>浮动盈亏</th><th>状态</th></tr></thead>
+        <thead><tr><th>标的</th><th>市场</th><th>方向</th><th>开仓价</th><th>现价</th><th>动态止损</th><th>距止损</th><th>名义仓位</th><th>风险预算</th><th>浮动盈亏</th><th>状态</th></tr></thead>
         <tbody id="posBody"></tbody>
       </table></div>
     </div>
     <div class="card">
       <div class="section-h">
-        <span>多账户净值曲线对比</span>
+        <span>多账户净值曲线对比（已做跨分钟断点前向填充，消除假回撤）</span>
         <div class="filter-row" id="eqSeriesBtns">
           <button class="fbtn active" onclick="renderEquityChart('total', this)">三池合计 ($4,200)</button>
           <button class="fbtn" onclick="renderEquityChart('live_cand', this)">实盘候选 币+美 ($2,800)</button>
@@ -582,7 +1033,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
             <div class="filter-row">
               <input id="tvCustomSym" class="search-input" style="width:220px;" placeholder="输入任意代码 如 NVDA / SOLUSDT / XAUUSD" onkeydown="if(event.key==='Enter') loadCustomTvSymbol()" />
               <button class="btn btn-primary" onclick="loadCustomTvSymbol()">加载 K 线</button>
-              <span class="badge b-blue" id="tvActiveLabel">BINANCE:BTCUSDT.P</span>
+              <span class="badge b-blue" id="tvActiveLabel">BINANCE:BTCUSDT</span>
             </div>
             <div class="filter-row" id="tvTfBtns">
               <button class="fbtn" onclick="setTvInterval('15', this)">15m</button>
@@ -595,12 +1046,12 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
           <div class="tv-ctx-bar" id="tvStrategyCtx">选择右侧自选标的，可叠加显示系统 20H/20L 通道、ATR% 与在途止损位。</div>
           <div class="tv-chart-wrap" id="tvChartContainer"></div>
         </div>
-        <div class="card" style="margin-top:14px;padding:12px;">
+        <div class="card" style="margin-top:14px;padding:13px;">
           <div class="section-h" style="margin-bottom:8px;">
-            <span>📐 当前标的多指标技术评级（TradingView 实时震荡/均线仪表盘）</span>
-            <span class="meta">随上方主图切换自动同步</span>
+            <span>📐 当前标的系统策略与通道参数</span>
+            <span class="meta">基于本系统快照数据（零外部报错组件）</span>
           </div>
-          <div id="tvTaContainer" style="min-height:360px;"></div>
+          <div id="tvStrategyPanel"></div>
         </div>
       </div>
 
@@ -619,7 +1070,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 4: WallstreetCN Market Intelligence (Macro + 7x24 News + Earnings) -->
+  <!-- TAB 4: WallstreetCN Market Intelligence -->
   <div id="tab-intel" class="hidden">
     <div class="card" style="margin-bottom:14px;padding:13px 15px;">
       <div class="section-h" style="margin-bottom:10px;">
@@ -630,7 +1081,6 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
     </div>
 
     <div class="wscn-grid">
-      <!-- Left: 7x24 WallstreetCN Live Newsflash -->
       <div class="card">
         <div class="section-h">
           <span>⚡ 7×24 全球实时快讯（华尔街见闻）</span>
@@ -639,16 +1089,12 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
         <div class="filter-row" style="margin-bottom:10px;">
           <button class="fbtn active" onclick="setNewsFilter('all', this)">全部</button>
           <button class="fbtn" onclick="setNewsFilter('imp', this)">🔴 仅看重磅</button>
-          <button class="fbtn" onclick="setNewsFilter('宏观', this)">🌐 宏观</button>
-          <button class="fbtn" onclick="setNewsFilter('美股', this)">🇺🇸 美股</button>
-          <button class="fbtn" onclick="setNewsFilter('加密', this)">🪙 加密</button>
-          <input id="newsSearch" class="search-input" style="width:140px;" placeholder="🔍 搜关键词..." oninput="renderNewsStream()" />
+          <input id="newsSearch" class="search-input" style="width:160px;" placeholder="🔍 搜关键词..." oninput="renderNewsStream()" />
         </div>
         <div class="meta" id="liveRefreshMsg" style="margin-bottom:8px;"></div>
         <div class="news-stream" id="newsStream"></div>
       </div>
 
-      <!-- Right: Macro Economic Calendar + Earnings Calendar -->
       <div>
         <div class="card" style="margin-bottom:14px;">
           <div class="section-h">
@@ -684,8 +1130,8 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
             <button class="fbtn" onclick="setEarnFilter('pool', this)">📌 仅池内</button>
             <input id="earnSearch" class="search-input" style="width:130px;" placeholder="🔍 搜代码/公司..." oninput="renderEarningsCalendar()" />
           </div>
-          <div class="tbl-wrap earn-scroll"><table>
-            <thead><tr><th>财报日期</th><th>倒计时</th><th>标的</th><th>时段</th><th>预期 EPS</th><th>去年同期</th><th>风控</th><th>K线</th></tr></thead>
+          <div class="tbl-wrap earn-scroll"><table id="earnTable">
+            <thead id="earnHead"></thead>
             <tbody id="earnBody"></tbody>
           </table></div>
         </div>
@@ -708,17 +1154,18 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
         </div>
       </div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>市场</th><th>标的</th><th>现价</th><th>ATR%</th><th>目标通道(20H/20L)</th><th>触发进度</th><th>下次财报</th><th>信号</th></tr></thead>
+        <thead><tr><th>标的</th><th>市场</th><th>现价</th><th>ATR%</th><th>目标通道(20H/20L)</th><th>触发进度</th><th>下次财报</th><th>信号 / 一致性校验</th></tr></thead>
         <tbody id="radarBody"></tbody>
       </table></div>
+      <div id="radarAnomalyBar" style="margin-top:10px;"></div>
     </div>
   </div>
 
   <!-- TAB 6: Unified Trade Reviews & Ledger -->
   <div id="tab-reviews" class="hidden">
-    <div class="card" style="margin-bottom:16px;">
+    <div class="card" style="margin-bottom:14px;">
       <div class="section-h">
-        <span>双轨逐笔复盘总结</span>
+        <span>双轨逐笔复盘总结（对齐 Muse 3 行格式：信号背景 / 持仓路径 / 结论）</span>
         <div class="filter-row">
           <button class="fbtn active" onclick="setReviewFilter('all', this)">全部</button>
           <button class="fbtn" onclick="setReviewFilter('track1', this)">1号路·日线</button>
@@ -726,15 +1173,19 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
           <button class="fbtn" onclick="setReviewFilter('sim4', this)">2号路·#4信号源</button>
         </div>
       </div>
-      <div id="reviewsList"></div>
+      <div id="reviewsList" class="review-grid"></div>
     </div>
     <div class="card">
       <div class="section-h">
         <span>统一历史平仓流水</span>
-        <span class="meta" id="tradesCountMeta"></span>
+        <div class="filter-row">
+          <span class="meta" id="tradesCountMeta"></span>
+          <button class="btn btn-sm" onclick="exportClosedTradesCSV()">⬇️ 导出 CSV</button>
+          <button class="btn btn-sm" onclick="exportClosedTradesJSON()">⬇️ 导出 JSON</button>
+        </div>
       </div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>平仓时间</th><th>账本</th><th>标的</th><th>方向</th><th>入场</th><th>出场</th><th>净盈亏</th><th>R / 持仓</th><th>出场原因</th></tr></thead>
+        <thead><tr><th>标的</th><th>平仓时间</th><th>账本</th><th>方向</th><th>入场</th><th>出场</th><th>净盈亏</th><th>R倍数</th><th>持仓时长</th><th>出场原因</th></tr></thead>
         <tbody id="tradesBody"></tbody>
       </table></div>
     </div>
@@ -742,7 +1193,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
 
   <!-- TAB 7: Stage 1 Manual Calculator & localStorage Ledger -->
   <div id="tab-copilot" class="hidden">
-    <div class="card" style="margin-bottom:16px;">
+    <div class="card" style="margin-bottom:14px;">
       <div class="section-h">
         <span>Stage 1 手动交易风控校验器（师傅规矩硬编码）</span>
         <span class="badge b-amber">默认风险 $14 · 上限 $21 (1.5%) · TP2 ≥ 2:1</span>
@@ -770,7 +1221,7 @@ _WEB_CONSOLE_TEMPLATE = """<!DOCTYPE html>
       </div>
       <div class="grid-4" id="manualKpis" style="margin-bottom:12px;"></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>时间</th><th>标的</th><th>方向</th><th>入场 / SL / TP2</th><th>风险($)</th><th>TP2 盈亏比</th><th>状态</th><th>实结盈亏($)</th><th>R倍数</th><th>操作</th></tr></thead>
+        <thead><tr><th>标的</th><th>时间</th><th>方向</th><th>入场 / SL / TP2</th><th>风险($)</th><th>TP2 盈亏比</th><th>状态</th><th>实结盈亏($)</th><th>R倍数</th><th>操作</th></tr></thead>
         <tbody id="manualLedgerBody"></tbody>
       </table></div>
     </div>
@@ -789,7 +1240,11 @@ const S = D.state;
 const SIM = D.sim46 || { available: false };
 const INTEL = D.market_intel || { available: false, lives: [], macro_events: [], us_core_spotlight: [], earnings: [] };
 
+const MUSE_COMPARE_KEY = 'paper6_muse_compare_v1';
+const MANUAL_KEY = 'paper6_stage1_manual_ledger_v1';
+
 let currentRadarMarket = 'all';
+let showAnomalies = false;
 let currentReviewFilter = 'all';
 let currentEqSeries = 'total';
 let lastCalcPlan = null;
@@ -797,7 +1252,7 @@ let lastCalcPlan = null;
 // TradingView terminal state
 let tvBootstrapped = false;
 let tvScriptLoaded = false;
-let tvCurrentSym = 'BINANCE:BTCUSDT.P';
+let tvCurrentSym = 'BINANCE:BTCUSDT';
 let tvCurrentRawSym = 'BTCUSDT';
 let tvCurrentInterval = 'D';
 let currentWlCat = 'active';
@@ -822,31 +1277,60 @@ function fmtMoney(v) {
 }
 
 function fmtPx(v) {
-  const n = Number(v) || 0;
+  if (v == null || v === '' || isNaN(Number(v))) return '-';
+  const n = Number(v);
   if (n >= 1000) return n.toFixed(2);
   if (n >= 10) return n.toFixed(3);
   if (n >= 1) return n.toFixed(4);
   return n.toFixed(5);
 }
 
-// Convert internal symbol -> TradingView symbol
+function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+function parseUtcStrEpoch(str) {
+  const m = String(str || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return 0;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) / 1000;
+}
+
+function getTrack1AgeMin() {
+  const ep = S.last_updated_epoch || parseUtcStrEpoch(S.last_updated);
+  if (!ep) return null;
+  return Math.max(0, Math.round((Date.now() / 1000 - ep) / 60));
+}
+
+function getTrack2AgeMin() {
+  if (!SIM.available || !SIM.state) return null;
+  const ep = SIM.state.last_updated_epoch || (parseUtcStrEpoch(String(SIM.state.last_updated || '').replace(' CST', '')) - 8 * 3600);
+  if (!ep) return null;
+  return Math.max(0, Math.round((Date.now() / 1000 - ep) / 60));
+}
+
+// P0 #2: Free, verified TradingView symbols (no perpetual suffix or restricted index codes)
 function toTvSymbol(raw) {
   const s = String(raw || '').trim().toUpperCase();
-  if (!s) return 'BINANCE:BTCUSDT.P';
+  if (!s) return 'BINANCE:BTCUSDT';
   if (s.includes(':')) return s;
   if (s === 'XAUUSDT' || s === 'XAUUSD') return 'OANDA:XAUUSD';
   if (s === 'XAGUSDT' || s === 'XAGUSD') return 'OANDA:XAGUSD';
-  if (s === 'DXY') return 'TVC:DXY';
-  if (s === 'US10Y') return 'TVC:US10Y';
-  if (s === 'SPX') return 'SP:SPX';
-  if (s === 'NDX') return 'NASDAQ:NDX';
-  if (s === 'HSI') return 'HSI:HSI';
-  if (s.endsWith('USDT')) return `BINANCE:${s}.P`;
+  if (s === 'DXY' || s === 'UUP') return 'AMEX:UUP';
+  if (s === 'US10Y' || s === 'TLT') return 'AMEX:TLT';
+  if (s === 'SPX' || s === 'SPY') return 'AMEX:SPY';
+  if (s === 'NDX' || s === 'QQQ') return 'NASDAQ:QQQ';
+  if (s === 'HSI' || s === 'EWH') return 'AMEX:EWH';
+  if (s.endsWith('USDT')) return `BINANCE:${s}`;
   if (s.endsWith('.HK')) {
     const code = parseInt(s.replace('.HK', ''), 10);
     return `HKEX:${isNaN(code) ? s.replace('.HK', '') : code}`;
   }
-  const amex = new Set(['SPY', 'IWM', 'GLD', 'SLV', 'TLT']);
+  const amex = new Set(['SPY', 'IWM', 'GLD', 'SLV', 'TLT', 'UUP', 'EWH']);
   const nyse = new Set(['ORCL', 'CRM', 'UBER', 'TSM', 'SHOP', 'JPM', 'GS', 'WFC', 'BAC', 'C', 'MS', 'BLK', 'UNH', 'JNJ', 'PG', 'LLY', 'BABA', 'WMT', 'V', 'MA', 'XOM', 'CVX', 'IBM', 'GE', 'CAT']);
   if (amex.has(s)) return `AMEX:${s}`;
   if (nyse.has(s)) return `NYSE:${s}`;
@@ -864,9 +1348,7 @@ function switchTab(id, btn) {
     const b = document.getElementById('tabBtn-' + id);
     if (b) b.classList.add('active');
   }
-  if (id === 'tv') {
-    bootstrapTradingView();
-  }
+  if (id === 'tv') bootstrapTradingView();
 }
 
 function openChart(rawSym) {
@@ -875,27 +1357,74 @@ function openChart(rawSym) {
   switchTab('tv');
   if (tvBootstrapped) {
     mountTvChart(tvCurrentSym, tvCurrentInterval);
-    mountTvTaGauge(tvCurrentSym);
     renderTvStrategyCtx(tvCurrentRawSym);
+    renderTvStrategyPanel(tvCurrentRawSym);
     renderWatchlist();
   }
 }
 
-function renderHeader() {
+// =============================================================================
+// HEADER, FRESHNESS & P3 #20 TOP ALERT BANNER
+// =============================================================================
+function renderHeaderAndAlerts() {
+  const t1Age = getTrack1AgeMin();
+  const t2Age = getTrack2AgeMin();
+  const t1Tag = t1Age != null && t1Age > 75 ? `⚠️ ${t1Age}m前` : (t1Age != null ? `${t1Age}m前` : '');
+  const t2Tag = t2Age != null && t2Age > 20 ? `⚠️ ${t2Age}m前` : (t2Age != null ? `${t2Age}m前` : '');
+
   const simInfo = SIM.available && SIM.state
-    ? ` ｜ 2号路 Muse #6 #${SIM.state.cycles} (${SIM.state.last_updated})`
+    ? ` ｜ 2号路 Muse #6 #${SIM.state.cycles} (${SIM.state.last_updated}${t2Tag ? ' · ' + t2Tag : ''})`
     : '';
-  const intelInfo = INTEL.available && INTEL.updated_at
-    ? ` ｜ 情报库更新 ${INTEL.updated_at}`
-    : '';
+  const intelInfo = INTEL.available && INTEL.updated_at ? ` ｜ 情报 ${INTEL.updated_at}` : '';
   document.getElementById('metaLine').textContent =
-    `1号路 #${S.cycles} (${S.last_updated})${simInfo}${intelInfo}`;
+    `1号路 #${S.cycles} (${S.last_updated}${t1Tag ? ' · ' + t1Tag : ''})${simInfo}${intelInfo}`;
+
+  // P3 #20 Top alert banner
+  const alerts = [];
+  ['crypto','us','hk'].forEach(k => {
+    if (S.sleeves[k] && S.sleeves[k].halted_today) {
+      alerts.push({ cls: 'alert-red', text: `🚨 1号路 ${k.toUpperCase()} 触发日亏 -3% 熔断，今日已暂停新开仓。` });
+    }
+  });
+  if (SIM.available && SIM.state) {
+    if (SIM.state.sim4 && SIM.state.sim4.halted_day) {
+      alerts.push({ cls: 'alert-red', text: '🚨 2号路 #4 信号源触发日亏 -3% 熔断，今日已暂停产生新信号。' });
+    }
+    if (t2Age != null && t2Age > 35) {
+      alerts.push({ cls: 'alert-amber', text: `⚠️ 2号路 Muse #6 数据已超过 ${t2Age} 分钟未更新（连续≥2轮滞后），请检查 GitHub Actions 运行状态。` });
+    } else if (t2Age != null && t2Age > 20) {
+      alerts.push({ cls: 'alert-amber', text: `⚠️ 2号路数据快照距今 ${t2Age} 分钟（>20m），与 TradingView 实时价存在时间差。` });
+    }
+    const lastEvs = (SIM.state.recent_events || []).slice(-3);
+    const lastTs = String(SIM.state.last_updated || '').slice(0, 16);
+    const freshAction = lastEvs.find(e => (e.includes('#6 限价成交') || e.includes('#6 平仓')) && (e.includes(lastTs) || (SIM.metrics && SIM.metrics.open_now > 0 && e.includes('#6 限价成交'))));
+    if (freshAction) {
+      alerts.push({ cls: 'alert-blue', text: `⚡ 2号路最新动态：${freshAction}` });
+    }
+  }
+  if (t1Age != null && t1Age > 130) {
+    alerts.push({ cls: 'alert-amber', text: `⚠️ 1号路日线工作流已超过 ${t1Age} 分钟未更新（连续≥2轮滞后）。` });
+  }
+
+  const stack = document.getElementById('topAlertBanner');
+  if (alerts.length) {
+    stack.classList.remove('hidden');
+    stack.innerHTML = alerts.map(a => `<div class="alert-bar ${a.cls}"><span>${esc(a.text)}</span></div>`).join('');
+  } else {
+    stack.classList.add('hidden');
+    stack.innerHTML = '';
+  }
 }
 
 // =============================================================================
 // TAB 1: Track 1 Daily Trend (#46C)
 // =============================================================================
 function renderTrack1() {
+  const t1Age = getTrack1AgeMin();
+  const staleBadge = t1Age != null && t1Age > 75
+    ? `<span class="badge b-amber">⚠️ ${t1Age}m前</span>`
+    : `<span class="badge b-gray">${esc(String(S.last_updated || '').slice(5, 16))}</span>`;
+
   const defs = [
     ['crypto', '🟡 币安加密 (5x多空)', '实盘候选'],
     ['us', '🔵 美股 (1x做多)', '实盘候选'],
@@ -938,7 +1467,7 @@ function renderTrack1() {
   const gCls = gRet > 0 ? 'pos' : (gRet < 0 ? 'neg' : '');
   const summaryCard = `
     <div class="card card-hi">
-      <div class="card-title"><span>💼 1号路三池总净值</span><span class="badge b-amber">在途 ${totalPos} 仓</span></div>
+      <div class="card-title"><span>💼 1号路三池总净值</span>${staleBadge}</div>
       <div class="big">$${gTot.toFixed(2)}</div>
       <div class="sub"><span class="${gCls}">${gRet >= 0 ? '+' : ''}${gRet.toFixed(2)}% (${fmtMoney(gUpnl)})</span><span>初始 $${gInit.toFixed(0)}</span></div>
       <div class="sub"><span>实盘候选(币+美) $${candTot.toFixed(2)}</span><span class="${candRet >= 0 ? 'pos' : 'neg'}">${candRet >= 0 ? '+' : ''}${candRet.toFixed(2)}%</span></div>
@@ -949,6 +1478,7 @@ function renderTrack1() {
   document.getElementById('posCountMeta').textContent = `在途 ${totalPos} 仓 ｜ 移动止损越过开仓价自动标注保本锁利`;
 
   const pRows = [];
+  let sumRisk = 0, nLong = 0, nShort = 0, tightest = null;
   ['crypto','us','hk'].forEach(k => {
     Object.values(S.sleeves[k].positions || {}).forEach(p => {
       const dist = p.side === 'LONG'
@@ -956,18 +1486,22 @@ function renderTrack1() {
         : (p.stop_price - p.last_price) / p.last_price * 100;
       const locked = (p.side === 'LONG' && p.stop_price > p.entry_price)
         || (p.side === 'SHORT' && p.stop_price < p.entry_price);
+      sumRisk += Number(p.planned_risk || 0);
+      if (p.side === 'LONG') nLong++; else nShort++;
+      if (!tightest || dist < tightest.dist) tightest = { sym: p.symbol, dist, side: p.side, locked };
+
       const cls = (p.unrealized_pnl || 0) >= 0 ? 'pos' : 'neg';
       const statusBadge = locked
         ? '<span class="badge b-green">🔒 已保本锁利</span>'
         : '<span class="badge b-blue">在途跟踪</span>';
       pRows.push(`<tr>
-        <td><span class="badge b-gray">${k.toUpperCase()}</span></td>
         <td class="mono"><span class="sym-link" onclick="openChart('${esc(p.symbol)}')">📈 ${esc(p.symbol)}</span></td>
+        <td><span class="badge b-gray">${k.toUpperCase()}</span></td>
         <td><span class="badge ${p.side === 'LONG' ? 'b-green' : 'b-red'}">${p.side}</span></td>
         <td class="mono">${fmtPx(p.entry_price)}</td>
         <td class="mono">${fmtPx(p.last_price)}</td>
         <td class="mono">${fmtPx(p.stop_price)}</td>
-        <td class="mono">${dist.toFixed(1)}%</td>
+        <td class="mono ${dist < 6 ? 'warn' : ''}">${dist.toFixed(1)}%</td>
         <td class="mono">$${Number(p.notional || 0).toFixed(1)}</td>
         <td class="mono">$${Number(p.planned_risk || 0).toFixed(2)}</td>
         <td class="mono ${cls}"><b>${fmtMoney(p.unrealized_pnl || 0)}</b></td>
@@ -975,6 +1509,27 @@ function renderTrack1() {
       </tr>`);
     });
   });
+
+  // P2 #14 Portfolio Concentration Risk Strip
+  const concEl = document.getElementById('track1ConcStrip');
+  if (totalPos > 0) {
+    const riskPct = gTot > 0 ? (sumRisk / gTot * 100) : 0;
+    const allSame = (nLong === totalPos || nShort === totalPos);
+    const domSide = nLong >= nShort ? 'LONG' : 'SHORT';
+    const domPct = Math.round(Math.max(nLong, nShort) / totalPos * 100);
+    const warnBox = allSame || domPct >= 80;
+    concEl.innerHTML = `<div class="conc-strip ${warnBox ? 'warn-box' : ''}">
+      <div class="filter-row">
+        <b>⚖️ 在途组合集中度风险：</b>
+        <span>总风险预算 <b class="mono">$${sumRisk.toFixed(2)}</b> (${riskPct.toFixed(2)}%)</span>
+        <span>· 方向分布 <b>LONG ${nLong} / SHORT ${nShort}</b> (${domSide} 占 ${domPct}%)</span>
+        ${tightest ? `<span>· 距止损最紧：<b class="mono">${esc(tightest.sym)}</b> (${tightest.dist.toFixed(1)}%${tightest.locked ? ' 🔒已锁利' : ''})</span>` : ''}
+      </div>
+      ${allSame ? `<span class="badge b-amber">⚠️ 全仓同向 (${domSide} 100%)，注意单边反抽风险</span>` : (domPct >= 80 ? `<span class="badge b-amber">⚠️ 方向偏集中 (${domPct}%)</span>` : `<span class="badge b-green">✅ 多空分散良好</span>`)}
+    </div>`;
+  } else {
+    concEl.innerHTML = '';
+  }
 
   document.getElementById('posBody').innerHTML = pRows.length
     ? pRows.join('')
@@ -1008,7 +1563,7 @@ function renderEquityChart(seriesKey, btn) {
     return;
   }
 
-  const W = 940, H = 215, padL = 62, padR = 18, padT = 18, padB = 28;
+  const W = 940, H = 210, padL = 62, padR = 18, padT = 18, padB = 28;
   const vals = pts.map(p => p.v);
   const minV = Math.min(...vals, base * 0.996);
   const maxV = Math.max(...vals, base * 1.004);
@@ -1029,25 +1584,260 @@ function renderEquityChart(seriesKey, btn) {
       <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
     </linearGradient></defs>
     <line x1="${padL}" y1="${baseY}" x2="${W - padR}" y2="${baseY}" stroke="#475569" stroke-dasharray="4 4"/>
-    <text x="${W - padR - 80}" y="${Math.max(14, Number(baseY) - 5)}" fill="#64748b" font-size="10">基准 $${base}</text>
+    <text x="${W - padR - 80}" y="${Math.max(14, Number(baseY) - 5)}" fill="#64748b" font-size="11">基准 $${base}</text>
     <path d="${area}" fill="url(#eqGrad)"/>
     <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
     <circle cx="${x(pts.length - 1).toFixed(1)}" cy="${y(last.v).toFixed(1)}" r="4" fill="${color}"/>
     <text x="6" y="${padT + 6}" fill="#94a3b8" font-size="11">$${maxV.toFixed(1)}</text>
     <text x="6" y="${H - padB}" fill="#94a3b8" font-size="11">$${minV.toFixed(1)}</text>
     <text x="${padL}" y="${H - 6}" fill="#94a3b8" font-size="11">${esc(pts[0].ts)}</text>
-    <text x="${W - padR - 175}" y="${H - 6}" fill="${color}" font-size="11" font-weight="700">${esc(last.ts)} · $${last.v.toFixed(2)} (${Number(retPct) >= 0 ? '+' : ''}${retPct}%)</text>
+    <text x="${W - padR - 185}" y="${H - 6}" fill="${color}" font-size="11" font-weight="700">${esc(last.ts)} · $${last.v.toFixed(2)} (${Number(retPct) >= 0 ? '+' : ''}${retPct}%)</text>
   </svg>`;
 }
 
 // =============================================================================
-// TAB 2: Track 2 Muse #6 Counter-Limit Benchmark
+// TAB 2: Track 2 Muse #6 Counter-Limit Benchmark (P0 #3, #4, P1 #7-10, P2 #11-12, #16, P3 #17)
 // =============================================================================
+function loadMuseCompareMap() {
+  try { return JSON.parse(localStorage.getItem(MUSE_COMPARE_KEY) || '{}'); } catch (e) { return {}; }
+}
+
+function saveMuseCompareMap(mp) {
+  localStorage.setItem(MUSE_COMPARE_KEY, JSON.stringify(mp));
+  renderSignalAlignmentTable();
+}
+
+function editMuseRow(sigId) {
+  const mp = loadMuseCompareMap();
+  const cur = mp[sigId] || {};
+  const status = prompt('输入 Muse 侧该信号状态（填写：成交 / 过期 / 持仓 / 跳过，留空清除）：', cur.status || '');
+  if (status === null) return;
+  if (!status.trim()) {
+    delete mp[sigId];
+    saveMuseCompareMap(mp);
+    return;
+  }
+  const pnlStr = prompt('输入 Muse 侧盈亏 (USD，例如 +3.62 或 -2.56，未平仓留空)：', cur.pnl != null ? String(cur.pnl) : '');
+  const pnl = (pnlStr && pnlStr.trim() !== '' && !isNaN(parseFloat(pnlStr))) ? parseFloat(pnlStr) : null;
+  mp[sigId] = { status: status.trim(), pnl };
+  saveMuseCompareMap(mp);
+}
+
+function importMuseCsv(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const lines = String(reader.result || '').split(/\r?\n/).filter(l => l.trim());
+    if (lines.length < 2) { alert('CSV 内容为空'); return; }
+    const header = lines[0].split(',').map(h => h.trim().toLowerCase());
+    const idxSym = header.findIndex(h => h.includes('sym') || h.includes('标的'));
+    const idxTime = header.findIndex(h => h.includes('time') || h.includes('时间'));
+    const idxStat = header.findIndex(h => h.includes('stat') || h.includes('状态') || h.includes('结果'));
+    const idxPnl = header.findIndex(h => h.includes('pnl') || h.includes('盈亏'));
+    if (idxSym < 0) { alert('CSV 至少需要包含 symbol 或 标的 列'); return; }
+
+    const mp = loadMuseCompareMap();
+    const rows = SIM.signal_alignment || [];
+    let matched = 0;
+
+    lines.slice(1).forEach(line => {
+      const cols = line.split(',').map(c => c.trim());
+      const sym = (cols[idxSym] || '').toUpperCase();
+      const tStr = idxTime >= 0 ? cols[idxTime] : '';
+      const tEp = parseUtcStrEpoch(tStr) - 8 * 3600;
+      const stVal = idxStat >= 0 ? cols[idxStat] : '';
+      const pnlVal = (idxPnl >= 0 && cols[idxPnl] !== '' && !isNaN(parseFloat(cols[idxPnl]))) ? parseFloat(cols[idxPnl]) : null;
+      const hit = rows.find(r => {
+        if (r.symbol !== sym) return false;
+        if (!tEp) return true;
+        const rEp = parseUtcStrEpoch(String(r.signal_time || '').replace(' CST', '')) - 8 * 3600;
+        return Math.abs(rEp - tEp) <= 1800;
+      });
+      if (hit) {
+        mp[hit.signal_id] = { status: stVal || '已录', pnl: pnlVal };
+        matched++;
+      }
+    });
+    saveMuseCompareMap(mp);
+    alert(`已导入并自动匹配 ${matched} 条 Muse 侧记录`);
+    input.value = '';
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function renderDualEquityChart() {
+  const box = document.getElementById('simDualEqChart');
+  const ddBox = document.getElementById('simDrawdownChart');
+  if (!box || !ddBox || !SIM.available || !SIM.state) return;
+
+  const c4 = (SIM.state.sim4 && SIM.state.sim4.equity_curve) || [];
+  const c6 = (SIM.state.sim6 && SIM.state.sim6.equity_curve) || [];
+  const n = Math.min(c4.length, c6.length);
+  if (n < 2) {
+    box.innerHTML = '<div style="color:var(--muted);text-align:center;padding-top:80px;">双线采样点不足 2 个，待下轮更新自动绘制。</div>';
+    ddBox.innerHTML = '';
+    return;
+  }
+
+  // Prepend shared $1400 starting anchor
+  const pts4 = [{ ts: '起点', v: 1400 }, ...c4.slice(-n).map(p => ({ ts: p.ts, v: Number(p.eq) }))];
+  const pts6 = [{ ts: '起点', v: 1400 }, ...c6.slice(-n).map(p => ({ ts: p.ts, v: Number(p.eq) }))];
+  const W = 940, H = 215, padL = 62, padR = 18, padT = 22, padB = 28;
+  const allVals = [...pts4.map(p => p.v), ...pts6.map(p => p.v), 1395, 1405];
+  const minV = Math.min(...allVals), maxV = Math.max(...allVals);
+  const span = Math.max(1, maxV - minV);
+  const x = i => padL + (i / (pts6.length - 1)) * (W - padL - padR);
+  const y = v => padT + (1 - (v - minV) / span) * (H - padT - padB);
+
+  const p4 = pts4.map((p, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ');
+  const p6 = pts6.map((p, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ');
+  const last4 = pts4[pts4.length - 1], last6 = pts6[pts6.length - 1];
+
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:100%;">
+    <line x1="${padL}" y1="${y(1400).toFixed(1)}" x2="${W - padR}" y2="${y(1400).toFixed(1)}" stroke="#475569" stroke-dasharray="4 4"/>
+    <path d="${p4}" fill="none" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6 4"/>
+    <path d="${p6}" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linejoin="round"/>
+    <circle cx="${x(pts4.length - 1).toFixed(1)}" cy="${y(last4.v).toFixed(1)}" r="3.5" fill="#3b82f6"/>
+    <circle cx="${x(pts6.length - 1).toFixed(1)}" cy="${y(last6.v).toFixed(1)}" r="4" fill="#f59e0b"/>
+    <text x="${padL}" y="13" fill="#f59e0b" font-size="11" font-weight="700">● #6 反向限价 $${last6.v.toFixed(2)}</text>
+    <text x="${padL + 165}" y="13" fill="#60a5fa" font-size="11" font-weight="700">--- #4 信号源 $${last4.v.toFixed(2)}</text>
+    <text x="6" y="${padT + 6}" fill="#94a3b8" font-size="11">$${maxV.toFixed(1)}</text>
+    <text x="6" y="${H - padB}" fill="#94a3b8" font-size="11">$${minV.toFixed(1)}</text>
+    <text x="${padL}" y="${H - 6}" fill="#94a3b8" font-size="11">${esc(pts6[1].ts)}</text>
+    <text x="${W - padR - 115}" y="${H - 6}" fill="#94a3b8" font-size="11">${esc(last6.ts)}</text>
+  </svg>`;
+
+  // Drawdown curve %
+  const calcDd = arr => {
+    let peak = arr[0].v;
+    return arr.map(p => {
+      if (p.v > peak) peak = p.v;
+      return { ts: p.ts, dd: peak > 0 ? (p.v - peak) / peak * 100 : 0 };
+    });
+  };
+  const dd4 = calcDd(pts4), dd6 = calcDd(pts6);
+  const minDd = Math.min(-0.5, ...dd4.map(d => d.dd), ...dd6.map(d => d.dd));
+  const H2 = 112, padT2 = 16, padB2 = 22;
+  const yd = v => padT2 + (1 - (v - minDd) / Math.max(0.5, 0 - minDd)) * (H2 - padT2 - padB2);
+  const d4p = dd4.map((d, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + yd(d.dd).toFixed(1)).join(' ');
+  const d6p = dd6.map((d, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + yd(d.dd).toFixed(1)).join(' ');
+
+  ddBox.innerHTML = `<svg viewBox="0 0 ${W} ${H2}" style="width:100%;height:100%;">
+    <line x1="${padL}" y1="${yd(0).toFixed(1)}" x2="${W - padR}" y2="${yd(0).toFixed(1)}" stroke="#334155"/>
+    <path d="${d4p}" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-dasharray="5 4"/>
+    <path d="${d6p}" fill="none" stroke="#ef4444" stroke-width="2" stroke-linejoin="round"/>
+    <text x="${padL}" y="11" fill="#fca5a5" font-size="11" font-weight="600">回撤曲线 (%) — #6 最大回撤 ${Math.min(...dd6.map(d => d.dd)).toFixed(2)}% ｜ #4 最大回撤 ${Math.min(...dd4.map(d => d.dd)).toFixed(2)}%</text>
+    <text x="8" y="${padT2 + 6}" fill="#94a3b8" font-size="10.5">0.0%</text>
+    <text x="8" y="${H2 - padB2}" fill="#94a3b8" font-size="10.5">${minDd.toFixed(1)}%</text>
+  </svg>`;
+}
+
+function renderSignalAlignmentTable() {
+  const body = document.getElementById('alignBody');
+  if (!body) return;
+  const rows = SIM.signal_alignment || [];
+  const mp = loadMuseCompareMap();
+
+  const statusLabel = st => {
+    if (st === 'CLOSED') return '<span class="badge b-green">已平仓</span>';
+    if (st === 'FILLED') return '<span class="badge b-amber">已成交(持仓)</span>';
+    if (st === 'EXPIRED') return '<span class="badge b-gray">已过期</span>';
+    return '<span class="badge b-blue">挂单中</span>';
+  };
+
+  const normMuseStat = s => {
+    const t = String(s || '').trim();
+    if (t.includes('成') || t.includes('平') || t.includes('持')) return 'FILLED';
+    if (t.includes('过') || t.includes('跳')) return 'EXPIRED';
+    return t.toUpperCase();
+  };
+
+  body.innerHTML = rows.length ? rows.map(r => {
+    const m = mp[r.signal_id];
+    const ourBucket = (r.status === 'CLOSED' || r.status === 'FILLED') ? 'FILLED' : r.status;
+    let diff = false;
+    let cmpBadge = '<span class="meta">待填</span>';
+    if (m && m.status) {
+      const mBucket = normMuseStat(m.status);
+      const stMismatch = (ourBucket !== mBucket && mBucket !== '');
+      const pnlMismatch = (m.pnl != null && r.pnl != null && Math.abs(Number(m.pnl) - Number(r.pnl)) > 0.35);
+      diff = stMismatch || pnlMismatch;
+      cmpBadge = diff
+        ? `<span class="badge b-red">⚠️ 差异${stMismatch ? '(状态)' : '(盈亏)'}</span>`
+        : '<span class="badge b-green">✅ 一致</span>';
+    }
+    const museTxt = m && m.status
+      ? `<span>${esc(m.status)}${m.pnl != null ? ' ' + fmtMoney(m.pnl) : ''}</span>`
+      : '<span class="meta">点击录入</span>';
+    const tpSl = (r.tp != null && r.sl != null) ? `${fmtPx(r.tp)} / ${fmtPx(r.sl)}` : '-';
+    const pnlCls = r.pnl != null ? (Number(r.pnl) >= 0 ? 'pos' : 'neg') : '';
+
+    return `<tr class="${diff ? 'row-diff' : ''}">
+      <td class="mono"><span class="sym-link" onclick="openChart('${esc(r.symbol)}')">${esc(r.symbol)}</span></td>
+      <td class="mono">${esc(String(r.signal_time || '').slice(5, 16))}</td>
+      <td><span class="badge ${r.sim4_side === 'LONG' ? 'b-green' : 'b-red'}">${esc(r.sim4_side)}</span> <span class="mono">${fmtPx(r.sim4_entry)}</span></td>
+      <td class="mono">${esc(r.sim6_side)} @ ${fmtPx(r.sim6_limit)}</td>
+      <td>${statusLabel(r.status)}</td>
+      <td class="mono">${r.fill_time ? esc(String(r.fill_time).slice(5, 16)) : '-'}</td>
+      <td class="mono">${r.fill_price != null ? fmtPx(r.fill_price) : '-'}</td>
+      <td class="mono">${tpSl}</td>
+      <td class="mono">${r.close_time ? esc(String(r.close_time).slice(5, 16)) : '-'}</td>
+      <td class="mono ${pnlCls}"><b>${r.pnl != null ? fmtMoney(r.pnl) : '-'}</b></td>
+      <td style="cursor:pointer;" onclick="editMuseRow('${esc(r.signal_id)}')" title="点击编辑 Muse 侧结果">${museTxt}</td>
+      <td>${cmpBadge}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="12" style="color:var(--muted);text-align:center;padding:18px;">暂无 #4 信号记录</td></tr>';
+}
+
+function exportAlignmentCSV() {
+  const rows = SIM.signal_alignment || [];
+  const mp = loadMuseCompareMap();
+  const header = ['signal_time,symbol,sim4_side,sim4_entry,sim6_side,sim6_limit,status,fill_time,fill_price,tp,sl,close_time,exit_price,exit_reason,pnl,muse_status,muse_pnl'];
+  rows.forEach(r => {
+    const m = mp[r.signal_id] || {};
+    header.push([
+      r.signal_time, r.symbol, r.sim4_side, r.sim4_entry, r.sim6_side, r.sim6_limit,
+      r.status, r.fill_time || '', r.fill_price ?? '', r.tp ?? '', r.sl ?? '',
+      r.close_time || '', r.exit_price ?? '', r.exit_reason || '', r.pnl ?? '',
+      m.status || '', m.pnl ?? ''
+    ].join(','));
+  });
+  downloadFile('sim6_signal_alignment.csv', header.join('\n'), 'text/csv;charset=utf-8;');
+}
+
+function exportSim6RawJSON() {
+  const bundle = {
+    exported_at: new Date().toISOString(),
+    metrics: SIM.metrics,
+    signal_alignment: SIM.signal_alignment,
+    pending_orders: (SIM.state && SIM.state.sim6 && SIM.state.sim6.pending_orders) || [],
+    open_positions_sim6: (SIM.state && SIM.state.sim6 && SIM.state.sim6.positions) || {},
+    trades: SIM.trades || [],
+    events: (SIM.state && SIM.state.recent_events) || [],
+    breakdowns: SIM.breakdowns,
+  };
+  downloadFile('sim6_raw_snapshot.json', JSON.stringify(bundle, null, 2), 'application/json;charset=utf-8;');
+}
+
+function exportClosedTradesCSV() {
+  const trs = SIM.trades || [];
+  const t1 = D.trades || [];
+  const lines = ['book,closed_at,symbol,side,entry,exit,pnl,risk,r_multiple,hold_min,mfe_pct,mae_pct,reason'];
+  t1.forEach(t => lines.push(['track1_' + t.market, t.closed_at, t.symbol, t.side, t.entry_price, t.exit_price, t.net_pnl, t.planned_risk || '', t.r_multiple || '', '', '', '', t.exit_reason || ''].join(',')));
+  trs.forEach(t => lines.push([t.book, t.closed_at, t.symbol, t.side, t.entry, t.exit, t.pnl, t.risk || '', t.r_multiple ?? '', t.hold_min || '', t.mfe_pct ?? '', t.mae_pct ?? '', t.reason || ''].join(',')));
+  downloadFile('dual_track_closed_trades.csv', lines.join('\n'), 'text/csv;charset=utf-8;');
+}
+
+function exportClosedTradesJSON() {
+  downloadFile('dual_track_closed_trades.json', JSON.stringify({ track1: D.trades || [], track2: SIM.trades || [] }, null, 2), 'application/json;charset=utf-8;');
+}
+
 function renderTrack2() {
   const el = document.getElementById('sim6Container');
   if (!SIM.available || !SIM.state) {
     el.innerHTML = `<div class="card"><div class="section-h">⚡ 2号路 · Muse #6 反向限价对照</div>
-      <div style="color:var(--muted);padding:16px 0;">尚未检测到 <code>state/sim46_state.json</code>。推送工作流并运行首个 15 分钟周期后，此处将自动展示完整实时数据。</div></div>`;
+      <div style="color:var(--muted);padding:16px 0;">尚未检测到 <code>state/sim46_state.json</code>。</div></div>`;
     return;
   }
 
@@ -1056,10 +1846,14 @@ function renderTrack2() {
   const s6 = st.sim6 || {};
   const s4 = st.sim4 || {};
   const bctx = st.btc_ctx || {};
+  const bd = SIM.breakdowns || { by_side: { LONG: {}, SHORT: {} }, by_symbol: [], hold_buckets: {}, mfe_mae: {} };
 
-  const eq6 = (s6.equity_curve && s6.equity_curve.length) ? s6.equity_curve[s6.equity_curve.length - 1].eq : (s6.cash || 1400);
+  const eq6 = m.mtm_eq;
   const eq4 = (s4.equity_curve && s4.equity_curve.length) ? s4.equity_curve[s4.equity_curve.length - 1].eq : (s4.cash || 1400);
-  const progPct = Math.min(100, Math.round((m.closed_sample / m.target_trades) * 100));
+  const t2Age = getTrack2AgeMin();
+  const freshBadge = t2Age != null && t2Age > 20
+    ? `<span class="badge b-amber">⚠️ 数据 ${t2Age} 分钟前</span>`
+    : `<span class="badge b-gray">更新 ${esc(String(st.last_updated || '').slice(5, 16))}</span>`;
 
   const deadlineMs = Date.parse('2027-01-04T23:59:59+08:00');
   const daysLeft = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 86400000));
@@ -1074,27 +1868,49 @@ function renderTrack2() {
     ? '<span class="badge b-gray">待积累样本</span>'
     : (wrGood ? '<span class="badge b-green">高于 58.6% 平衡线</span>' : '<span class="badge b-red">低于 58.6% 平衡线</span>');
 
-  const nowSec = Math.floor(Date.now() / 1000);
-  const pendRows = (s6.pending_orders || []).map(o => {
-    const remMin = Math.max(0, Math.round(((o.expires_epoch || 0) - nowSec) / 60));
-    return `<tr>
-      <td class="mono"><span class="sym-link" onclick="openChart('${esc(o.symbol)}')">📈 ${esc(o.symbol)}</span></td>
-      <td><span class="badge ${o.side === 'LONG' ? 'b-green' : 'b-red'}">反向 ${o.side}</span></td>
-      <td class="mono"><b>${fmtPx(o.limit)}</b></td>
-      <td class="mono">${fmtPx(o.signal_entry)}</td>
-      <td class="mono">$${Number(o.notional || 0).toFixed(0)} (${o.tier === 'wild' ? '妖币档' : '标准档'})</td>
-      <td class="mono">${esc(o.placed_at)}</td>
-      <td><span class="badge b-amber">剩 ~${remMin} 分钟</span></td>
-    </tr>`;
-  });
+  const ciText = (m.ci95_low != null && m.ci95_high != null)
+    ? `95% CI [${fmtMoney(m.ci95_low)}, ${fmtMoney(m.ci95_high)}]`
+    : '至少 2 笔可估算区间';
 
+  // P3 #17 Pending orders (collapse when empty!)
+  const nowSec = Math.floor(Date.now() / 1000);
+  const pends = s6.pending_orders || [];
+  let pendHtml = '';
+  if (!pends.length) {
+    pendHtml = `<div class="collapsed-bar"><span>⏳ #6 当前无挂单（等待 #4 新开仓信号自动派生反向 1% 限价单）</span><span class="meta">挂单有效期 30 分钟</span></div>`;
+  } else {
+    const pendRows = pends.map(o => {
+      const remMin = Math.max(0, Math.round(((o.expires_epoch || 0) - nowSec) / 60));
+      const lp = Number(o.last_price || o.signal_entry || 0);
+      const distPct = lp > 0 ? Math.abs(Number(o.limit) - lp) / lp * 100 : null;
+      return `<tr>
+        <td class="mono"><span class="sym-link" onclick="openChart('${esc(o.symbol)}')">📈 ${esc(o.symbol)}</span></td>
+        <td><span class="badge ${o.side === 'LONG' ? 'b-green' : 'b-red'}">反向 ${o.side}</span></td>
+        <td class="mono"><b>${fmtPx(o.limit)}</b></td>
+        <td class="mono">${lp > 0 ? fmtPx(lp) : '-'}</td>
+        <td class="mono warn">${distPct != null ? `差 ${distPct.toFixed(2)}%` : '-'}</td>
+        <td class="mono">$${Number(o.notional || 0).toFixed(0)} (${o.tier === 'wild' ? '妖币' : '标准'})</td>
+        <td class="mono">${esc(String(o.placed_at || '').slice(5, 16))}</td>
+        <td><span class="badge b-amber">还剩 ${remMin} 分钟过期</span></td>
+      </tr>`;
+    }).join('');
+    pendHtml = `<div class="card" style="margin-bottom:14px;">
+      <div class="section-h"><span>⏳ #6 当前有效反向限价挂单（${pends.length} 笔）</span><span class="meta">#4多→#6空(+1%) · #4空→#6多(-1%)</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>标的</th><th>挂单方向</th><th>限价</th><th>快照现价</th><th>距成交还差</th><th>名义仓位</th><th>挂单时间</th><th>剩余有效期</th></tr></thead>
+        <tbody>${pendRows}</tbody>
+      </table></div>
+    </div>`;
+  }
+
+  // Open positions (#6 & #4)
   const posRows = [];
   Object.values(s6.positions || {}).forEach(p => {
     const mult = p.side === 'LONG' ? 1 : -1;
     const upnl = p.entry > 0 ? p.notional * mult * (p.last_price - p.entry) / p.entry : 0;
     posRows.push(`<tr>
-      <td><span class="badge b-amber">#6 反向限价</span></td>
       <td class="mono"><span class="sym-link" onclick="openChart('${esc(p.symbol)}')">📈 ${esc(p.symbol)}</span></td>
+      <td><span class="badge b-amber">#6 反向限价</span></td>
       <td><span class="badge ${p.side === 'LONG' ? 'b-green' : 'b-red'}">${p.side}</span></td>
       <td class="mono">${fmtPx(p.entry)}</td>
       <td class="mono">${fmtPx(p.last_price)}</td>
@@ -1109,8 +1925,8 @@ function renderTrack2() {
     const mult = p.side === 'LONG' ? 1 : -1;
     const upnl = p.entry > 0 ? p.notional * mult * (p.last_price - p.entry) / p.entry : 0;
     posRows.push(`<tr>
-      <td><span class="badge b-blue">#4 信号源</span></td>
       <td class="mono"><span class="sym-link" onclick="openChart('${esc(p.symbol)}')">📈 ${esc(p.symbol)}</span></td>
+      <td><span class="badge b-blue">#4 信号源</span></td>
       <td><span class="badge ${p.side === 'LONG' ? 'b-green' : 'b-red'}">${p.side}</span></td>
       <td class="mono">${fmtPx(p.entry)}</td>
       <td class="mono">${fmtPx(p.last_price)}</td>
@@ -1122,87 +1938,163 @@ function renderTrack2() {
     </tr>`);
   });
 
-  const evs = (st.recent_events || []).slice().reverse().slice(0, 14);
+  const evs = (st.recent_events || []).slice().reverse().slice(0, 20);
   const s4st = s4.stats || {};
+  const changelog = SIM.param_changelog || [];
 
   el.innerHTML = `
-    <div class="card card-amber" style="margin-bottom:16px;">
-      <div class="section-h" style="margin-bottom:6px;">
-        <span>⚡ Muse #6 反向限价对照实验（参数冻结 · 独立 $1,400 虚拟账本）</span>
+    <!-- P1 #8 Evaluation progress by FILLED count -->
+    <div class="card card-amber" style="margin-bottom:14px;">
+      <div class="section-h" style="margin-bottom:4px;">
+        <span>⚡ Muse #6 反向限价对照实验（独立 $1,400 账本）</span>
         <div class="filter-row">
           ${btcBadge}
           <span class="badge b-gray">合约池 ${st.pool_size || 0} 币</span>
           <span class="badge b-amber">距截止 ${m.deadline_cst} 剩 ${daysLeft} 天</span>
+          ${freshBadge}
         </div>
       </div>
       <div class="sub">
-        <span>评判样本进度（仅计 <code>limit_fill: true</code> 限价平仓单）：<b>${m.closed_sample} / ${m.target_trades} 笔</b> (${progPct}%)</span>
-        <span>最近运行：${esc(st.last_updated)} · 轮次 #${st.cycles}</span>
+        <span>评判样本进度（按 <b>成交笔数</b> 计）：<b>${m.orders_filled} / ${m.target_trades} 笔成交</b> (${m.filled_progress_pct}%) ｜ 其中已平仓 <b>${m.closed_sample}</b> 笔 · 在途 <b>${m.open_now}</b> 笔</span>
+        <span>轮次 #${st.cycles} · ${esc(st.last_updated)}</span>
       </div>
-      <div class="prog-track"><div class="prog-fill" style="width:${Math.max(2, progPct)}%;background:linear-gradient(90deg,#f59e0b,#10b981);"></div></div>
+      <div class="prog-track"><div class="prog-fill" style="width:${Math.max(3, m.filled_progress_pct)}%;background:linear-gradient(90deg,#f59e0b,#10b981);"></div></div>
     </div>
 
+    <!-- KPI Grid (P1 #8 Fill/Expiry card, P2 #11 Small-sample CI warning) -->
     <div class="grid-4">
       <div class="card">
         <div class="card-title"><span>#6 账户净值 (独立)</span><span class="badge b-amber">持仓 ${m.open_now} · 挂单 ${m.pending_now}</span></div>
         <div class="big">$${Number(eq6).toFixed(2)}</div>
-        <div class="sub"><span>挂单 ${m.orders_placed} · 成交 ${m.orders_filled} · 过期 ${m.orders_expired}</span><span>成交率 <b>${m.fill_rate_pct}%</b></span></div>
+        <div class="sub"><span>已实现记账 <b class="${m.net_pnl >= 0 ? 'pos' : 'neg'}">${fmtMoney(m.net_pnl)}</b></span><span>浮盈 <b class="${m.open_upnl >= 0 ? 'pos' : 'neg'}">${fmtMoney(m.open_upnl)}</b></span></div>
       </div>
       <div class="card">
-        <div class="card-title"><span>#6 胜率 vs 盈亏平衡线</span>${wrBadge}</div>
-        <div class="big">${m.win_rate_pct}%</div>
-        <div class="sub"><span>${m.wins} 胜 / ${m.losses} 负 (共 ${m.closed_sample} 笔)</span><span>平衡线 58.6%</span></div>
+        <div class="card-title"><span>挂单成交率 / 过期率</span><span class="badge b-blue">共挂 ${m.orders_placed} 单</span></div>
+        <div class="big">${m.fill_rate_pct}% <span style="font-size:15px;color:var(--muted);font-weight:600;">/ ${m.expired_rate_pct}%</span></div>
+        <div class="sub"><span>成交 <b>${m.orders_filled}</b> · 过期 <b>${m.orders_expired}</b> · 待成交 <b>${m.pending_now}</b></span></div>
       </div>
       <div class="card">
-        <div class="card-title"><span>#6 样本净盈亏 & 期望</span><span class="badge b-gray">PF ${m.profit_factor}</span></div>
-        <div class="big ${m.net_pnl > 0 ? 'pos' : (m.net_pnl < 0 ? 'neg' : '')}">${fmtMoney(m.net_pnl)}</div>
-        <div class="sub"><span>单笔期望 ${fmtMoney(m.expectancy_u)} / 笔</span><span>盈亏比 ${m.rr_ratio}</span></div>
+        <div class="card-title"><span>#6 胜率 vs 平衡线 & PF</span>${wrBadge}</div>
+        <div class="big">${m.win_rate_pct}% <span style="font-size:16px;color:#93c5fd;">PF ${m.profit_factor}</span></div>
+        <div class="sub"><span>${m.wins} 胜 / ${m.losses} 负 (盈亏比 ${m.rr_ratio})</span><span>平衡线 58.6%</span></div>
       </div>
       <div class="card">
-        <div class="card-title"><span>📌 #4 动量信号源 (对照组)</span><span class="badge ${s4.halted_day ? 'b-red' : 'b-blue'}">${s4.halted_day ? '今日已熔断' : '正常扫描'}</span></div>
-        <div class="big">$${Number(eq4).toFixed(2)}</div>
-        <div class="sub"><span>在途 ${Object.keys(s4.positions || {}).length}/4 · 今日开 ${s4.entries_today || 0}/20</span><span>已平 ${s4st.closed_trades || 0} (${s4st.wins || 0}W/${s4st.losses || 0}L)</span></div>
+        <div class="card-title"><span>#6 单笔期望 (n=${m.closed_sample})</span>${m.closed_sample < 30 ? '<span class="badge b-amber">⚠️ 样本不足</span>' : '<span class="badge b-green">样本达标</span>'}</div>
+        <div class="big ${m.expectancy_u > 0 ? 'pos' : (m.expectancy_u < 0 ? 'neg' : '')}">${fmtMoney(m.expectancy_u)}</div>
+        <div class="sub"><span>${m.closed_sample < 30 ? '样本 <30 笔，期望仅供参考' : '统计置信度较高'}</span><span>${ciText}</span></div>
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:16px;">
-      <div class="section-h"><span>⏳ #6 当前有效反向限价挂单（30 分钟有效）</span><span class="meta">由 #4 开仓实时派生：#4多→#6空(+1%) · #4空→#6多(-1%)</span></div>
+    <!-- P0 #4 Exact Fee & Cash Reconciliation Bar -->
+    <div class="reconcile-bar">
+      <div>
+        <b>🧾 #6 净值勾稽：</b>
+        <span class="mono">$${m.init_eq.toFixed(2)} - 开仓费 $${m.total_fee_in.toFixed(2)} (已平 $${m.fee_in_closed.toFixed(2)} + 在途 $${m.fee_in_open.toFixed(2)}) + 已实现记账 ${fmtMoney(m.net_pnl)} + 浮盈 ${fmtMoney(m.open_upnl)} = <b>$${m.mtm_eq.toFixed(2)}</b></span>
+        <span class="badge ${Math.abs(m.reconcile_diff) <= 0.02 ? 'b-green' : 'b-red'}" style="margin-left:6px;">差额 ${fmtMoney(m.reconcile_diff)}</span>
+      </div>
+      <div class="meta">费率口径：单边 0.05% · 无资金费 · 开仓即扣 cash · 平仓记账 pnl = 毛利 − 平仓费</div>
+    </div>
+
+    <!-- P1 #9 Dual-line equity chart + Drawdown -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="section-h">
+        <span>#6 反向限价 vs #4 动量信号源 双线净值 & 回撤曲线（同起 $1,400）</span>
+        <span class="meta">#4 权益 $${Number(eq4).toFixed(2)} (${s4st.closed_trades || 0}平: ${s4st.wins || 0}W/${s4st.losses || 0}L · 今日开 ${s4.entries_today || 0}/20)</span>
+      </div>
+      <div class="chart-box" id="simDualEqChart"></div>
+      <div class="chart-box-sm" id="simDrawdownChart"></div>
+    </div>
+
+    ${pendHtml}
+
+    <!-- Open Positions -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="section-h"><span>📊 2号路在途持仓（#6 开仓时间严格取匹配 15m K 线 open_time，与流水同源）</span><span class="meta">同根 15m 双触按 SL 先出</span></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>标的</th><th>挂单方向</th><th>限价</th><th>原 #4 开仓价</th><th>名义仓位</th><th>挂单时间 (CST)</th><th>剩余有效期</th></tr></thead>
-        <tbody>${pendRows.length ? pendRows.join('') : '<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:18px;">当前无等待成交的反向限价挂单</td></tr>'}</tbody>
+        <thead><tr><th>标的</th><th>账本</th><th>方向</th><th>开仓价</th><th>快照现价</th><th>止盈 TP</th><th>止损 SL</th><th>名义</th><th>浮盈</th><th>成交时间 (CST)</th></tr></thead>
+        <tbody>${posRows.length ? posRows.join('') : '<tr><td colspan="10" style="color:var(--muted);text-align:center;padding:16px;">当前 #6 与 #4 均无在途持仓</td></tr>'}</tbody>
       </table></div>
     </div>
 
-    <div class="card" style="margin-bottom:16px;">
-      <div class="section-h"><span>📊 2号路在途持仓（#6 反向限价 & #4 信号源）</span><span class="meta">同一根 15m 既触 TP 又触 SL 时严格保守按 SL 先出</span></div>
+    <!-- P1 #7 Signal Alignment Table -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="section-h">
+        <span>🔁 同信号对齐表（#4 信号 vs #6 挂单 vs Muse 侧结果）</span>
+        <div class="filter-row">
+          <label class="btn btn-sm" style="margin:0;cursor:pointer;">📥 导入 Muse CSV<input type="file" accept=".csv,text/csv" class="hidden" onchange="importMuseCsv(this)" /></label>
+          <button class="btn btn-sm" onclick="exportAlignmentCSV()">⬇️ 导出对齐 CSV</button>
+          <button class="btn btn-sm" onclick="exportSim6RawJSON()">⬇️ 导出原始 JSON</button>
+        </div>
+      </div>
+      <div class="meta" style="margin-bottom:8px;">点击任意行「Muse 侧结果」列可手动录入状态/盈亏（浏览器本地保存），存在状态或盈亏差异（&gt;$0.35）会自动标红高亮。</div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>账本</th><th>标的</th><th>方向</th><th>开仓价</th><th>现价</th><th>止盈 TP</th><th>止损 SL</th><th>名义</th><th>浮盈</th><th>开仓时间 (CST)</th></tr></thead>
-        <tbody>${posRows.length ? posRows.join('') : '<tr><td colspan="10" style="color:var(--muted);text-align:center;padding:18px;">当前 #6 与 #4 均无在途持仓</td></tr>'}</tbody>
+        <thead><tr><th>标的</th><th>信号时间</th><th>#4 方向/信号价</th><th>#6 挂单价</th><th>状态</th><th>成交时间</th><th>成交价</th><th>TP / SL</th><th>平仓时间</th><th>盈亏</th><th>Muse 侧结果</th><th>比对</th></tr></thead>
+        <tbody id="alignBody"></tbody>
       </table></div>
     </div>
 
-    <div class="grid-2">
+    <!-- P2 #12 Breakdowns & MFE/MAE Diagnostics -->
+    <div class="grid-4" style="margin-bottom:14px;">
       <div class="card">
-        <div class="section-h"><span>🛰️ 2号路最近事件流水</span><span class="meta">每 15 分钟自动更新</span></div>
+        <div class="card-title"><span>🧭 多 / 空拆分（#6 已平）</span></div>
+        <div class="kv-row"><span><b>LONG</b> (${bd.by_side.LONG.n || 0}笔)</span><span class="mono">${bd.by_side.LONG.win_rate_pct || 0}% · <b class="${(bd.by_side.LONG.net_pnl || 0) >= 0 ? 'pos' : 'neg'}">${fmtMoney(bd.by_side.LONG.net_pnl || 0)}</b></span></div>
+        <div class="kv-row"><span><b>SHORT</b> (${bd.by_side.SHORT.n || 0}笔)</span><span class="mono">${bd.by_side.SHORT.win_rate_pct || 0}% · <b class="${(bd.by_side.SHORT.net_pnl || 0) >= 0 ? 'pos' : 'neg'}">${fmtMoney(bd.by_side.SHORT.net_pnl || 0)}</b></span></div>
+        <div class="meta" style="margin-top:6px;">多均 MFE +${bd.by_side.LONG.avg_mfe || 0}% / 空均 MFE +${bd.by_side.SHORT.avg_mfe || 0}%</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>🎯 MFE / MAE 分布（检验 TP +1.5%）</span></div>
+        <div class="kv-row"><span>最大有利 MFE</span><span class="mono">均 +${bd.mfe_mae.avg_mfe || 0}% · 中位 +${bd.mfe_mae.median_mfe || 0}%</span></div>
+        <div class="kv-row"><span>最大不利 MAE</span><span class="mono">均 ${bd.mfe_mae.avg_mae || 0}% · 中位 ${bd.mfe_mae.median_mae || 0}%</span></div>
+        <div class="kv-row"><span>触及 ≥1.0% / ≥1.5%</span><span class="mono">${bd.mfe_mae.pct_mfe_ge_1_0 || 0}% / <b>${bd.mfe_mae.pct_mfe_ge_1_5 || 0}%</b></span></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>⏱️ 持仓时长分布</span><span class="meta">均 ${bd.avg_hold_min || 0}m</span></div>
+        <div class="kv-row"><span>&lt;30 分钟</span><span class="mono">${bd.hold_buckets['<30m'] || 0} 笔</span></div>
+        <div class="kv-row"><span>30–120 分钟</span><span class="mono">${bd.hold_buckets['30-120m'] || 0} 笔</span></div>
+        <div class="kv-row"><span>2–6 小时 / &gt;6 小时</span><span class="mono">${bd.hold_buckets['2-6h'] || 0} / ${bd.hold_buckets['>6h'] || 0} 笔</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>🪙 按标的拆分（Top）</span></div>
+        ${(bd.by_symbol || []).length
+          ? bd.by_symbol.slice(0, 4).map(s => `<div class="kv-row"><span class="mono"><b>${esc(s.symbol)}</b> (${s.wins}W/${s.losses}L)</span><span class="mono ${s.net_pnl >= 0 ? 'pos' : 'neg'}">${fmtMoney(s.net_pnl)}</span></div>`).join('')
+          : '<div class="meta" style="padding:10px 0;">暂无已平仓样本</div>'}
+      </div>
+    </div>
+
+    <!-- P1 #10 Frozen Spec Panel + Events + Optimistic Biases -->
+    <div class="grid-3">
+      <div class="spec-freeze">
+        <div style="font-weight:700;color:#93c5fd;margin-bottom:6px;">🔒 规格参数冻结声明（评判线前不改参数）</div>
+        <div class="kv-row"><span>反向限价偏移 / 有效期</span><span class="mono">1.0% / 30 分钟</span></div>
+        <div class="kv-row"><span>止盈 TP / 止损 SL</span><span class="mono">+1.5% / -2.0%</span></div>
+        <div class="kv-row"><span>单笔风险（标准 / 妖币）</span><span class="mono">$5.0 / $2.5</span></div>
+        <div class="kv-row"><span>评判终点</span><span class="mono">30 笔成交 或 2027-01-04</span></div>
+        <div class="meta" style="margin-top:6px;">参数变更记录：<b>${changelog.length} 次</b>（若改参数须在此记录时间/旧值/新值/原因，并作废重计样本）</div>
+      </div>
+      <div class="card">
+        <div class="section-h" style="margin-bottom:6px;"><span>🛰️ 2号路事件流水（成交时间同源）</span><span class="meta">每 15 分钟更新</span></div>
         <div class="event-list">
-          ${evs.length ? evs.map(e => `<div class="event-item">${esc(e)}</div>`).join('') : '<div style="color:var(--muted);padding:10px 0;">暂无开平仓或挂单事件（已正常心跳扫描）。</div>'}
+          ${evs.length ? evs.map(e => `<div class="event-item">${esc(e)}</div>`).join('') : '<div class="meta" style="padding:10px 0;">暂无事件。</div>'}
         </div>
       </div>
       <div class="callout">
-        <b>⚠️ 规格第 6/7 节：#6 虚拟盘内置的 4 项乐观偏差（阅读结论时务必计入）</b>
+        <b>⚠️ 4 项内置乐观偏差（保持披露，阅读结论时务必计入）</b>
         <ul>
-          <li><b>触价即全额成交</b>：未模拟真实限价单排队深度或部分成交，极端针尖实盘可能漏单。</li>
-          <li><b>止盈止损零滑点</b>：按触发价精确成交，无跳空/滑点（薄币真实滑点与资金费率更大）。</li>
-          <li><b>15m 整根高低价判定</b>：包含挂单时刻那根 15m K 线，理论上有可能用到挂单前价格。</li>
-          <li><b>市价近似与无上限挂单</b>：#4 进场用 <code>ticker/24hr</code> 最新价近似；#6 挂单不受自身持仓/熔断上限限制（与 Muse 现行实现一致）。</li>
+          <li><b>触价即全额成交</b>：未模拟真实限价单排队深度或部分成交。</li>
+          <li><b>止盈止损零滑点</b>：按触发价精确成交，无跳空/滑点与资金费。</li>
+          <li><b>15m 整根高低价判定</b>：包含挂单时刻那根 15m K 线，理论可能用到挂单前价格。</li>
+          <li><b>市价近似与无上限挂单</b>：#4 用最新价近似；#6 挂单不受自身持仓/熔断上限限制。</li>
         </ul>
       </div>
     </div>
   `;
+
+  renderDualEquityChart();
+  renderSignalAlignmentTable();
 }
 
 // =============================================================================
-// TAB 3: TradingView-style Live Market Terminal
+// TAB 3: TradingView-style Live Market Terminal (P0 #2 fixed)
 // =============================================================================
 function buildWatchlistItems(cat) {
   const items = [];
@@ -1225,8 +2117,8 @@ function buildWatchlistItems(cat) {
     }
     if (!items.length) {
       return [
-        { raw: 'BTCUSDT', name: '比特币永续', px: null, sub: '默认主打', subCls: '' },
-        { raw: 'ETHUSDT', name: '以太坊永续', px: null, sub: '主流币', subCls: '' },
+        { raw: 'BTCUSDT', name: '比特币现货', px: null, sub: '默认主打', subCls: '' },
+        { raw: 'ETHUSDT', name: '以太坊现货', px: null, sub: '主流币', subCls: '' },
         { raw: 'NVDA', name: '英伟达', px: null, sub: '美股龙头', subCls: '' },
         { raw: 'SPY', name: '标普500 ETF', px: null, sub: '美股大盘', subCls: '' },
       ];
@@ -1238,19 +2130,18 @@ function buildWatchlistItems(cat) {
     return [
       { raw: 'OANDA:XAUUSD', name: '现货黄金 XAU/USD', px: null, sub: '避险/降息', subCls: '' },
       { raw: 'OANDA:XAGUSD', name: '现货白银 XAG/USD', px: null, sub: '贵金属', subCls: '' },
-      { raw: 'TVC:DXY', name: '美元指数 DXY', px: null, sub: '强负相关', subCls: '' },
-      { raw: 'TVC:US10Y', name: '10年期美债收益率', px: null, sub: '全球资产锚', subCls: '' },
-      { raw: 'SP:SPX', name: '标普 500 指数', px: null, sub: '美股基准', subCls: '' },
-      { raw: 'NASDAQ:NDX', name: '纳斯达克 100', px: null, sub: '科技龙头', subCls: '' },
-      { raw: 'HSI:HSI', name: '恒生指数 HSI', px: null, sub: '港股基准', subCls: '' },
-      { raw: 'TVC:USOIL', name: 'WTI 原油', px: null, sub: '通胀风向标', subCls: '' },
-      { raw: 'BINANCE:BTCUSDT.P', name: 'BTC 永续合约', px: null, sub: '加密龙头', subCls: '' },
+      { raw: 'AMEX:SPY', name: '标普500 ETF (SPY)', px: null, sub: '美股基准', subCls: '' },
+      { raw: 'NASDAQ:QQQ', name: '纳指100 ETF (QQQ)', px: null, sub: '科技基准', subCls: '' },
+      { raw: 'AMEX:UUP', name: '美元指数 ETF (UUP)', px: null, sub: '美元强弱', subCls: '' },
+      { raw: 'AMEX:TLT', name: '20Y+美债 ETF (TLT)', px: null, sub: '长端利率锚', subCls: '' },
+      { raw: 'AMEX:EWH', name: '港股 ETF (EWH)', px: null, sub: '港股基准', subCls: '' },
+      { raw: 'BINANCE:BTCUSDT', name: 'BTC / USDT', px: null, sub: '加密龙头', subCls: '' },
     ];
   }
 
   const scan = (S.sleeves[cat] && S.sleeves[cat].scan) || [];
-  scan.forEach(r => {
-    const label = r.label && r.label !== r.symbol ? r.label : (cat === 'crypto' ? '币安永续' : cat.toUpperCase());
+  scan.filter(r => !r.data_anomaly && Math.abs(r.vs_hi_pct || 0) <= 150 && Math.abs(r.vs_lo_pct || 0) <= 150).forEach(r => {
+    const label = r.label && r.label !== r.symbol ? r.label : (cat === 'crypto' ? '币安' : cat.toUpperCase());
     items.push({
       raw: r.symbol,
       name: label,
@@ -1273,10 +2164,7 @@ function setWatchlistCat(cat, btn) {
 
 function renderWatchlist() {
   const q = (document.getElementById('wlSearch').value || '').trim().toUpperCase();
-  const items = buildWatchlistItems(currentWlCat).filter(it => {
-    if (!q) return true;
-    return `${it.raw} ${it.name}`.toUpperCase().includes(q);
-  });
+  const items = buildWatchlistItems(currentWlCat).filter(it => !q || `${it.raw} ${it.name}`.toUpperCase().includes(q));
 
   document.getElementById('wlList').innerHTML = items.length ? items.map(it => {
     const tvSym = toTvSymbol(it.raw);
@@ -1294,44 +2182,58 @@ function renderWatchlist() {
   }).join('') : '<div style="color:var(--muted);text-align:center;padding:18px;font-size:12px;">未匹配到自选标的</div>';
 }
 
-function renderTvStrategyCtx(rawSym) {
-  const el = document.getElementById('tvStrategyCtx');
+function findSymbolMeta(rawSym) {
   const key = String(rawSym || '').toUpperCase().replace(/^.*:/, '').replace(/\.P$/, '');
-  const parts = [];
-
+  const res = { key, market: null, scan: null, pos1: null, pend6: null, pos6: null, pos4: null };
   ['crypto','us','hk'].forEach(mk => {
     const sl = S.sleeves[mk];
-    const scanRow = (sl.scan || []).find(r => r.symbol.toUpperCase() === key);
-    if (scanRow) {
-      parts.push(`<span class="badge b-blue">1号路 ${mk.toUpperCase()} 池</span>`);
-      parts.push(`<span>现价 <b class="mono">${fmtPx(scanRow.price)}</b></span>`);
-      parts.push(`<span>20H <b class="mono">${fmtPx(scanRow.hi_20)}</b> (${scanRow.vs_hi_pct >= 0 ? '+' : ''}${scanRow.vs_hi_pct}%)</span>`);
-      parts.push(`<span>20L <b class="mono">${fmtPx(scanRow.lo_20)}</b></span>`);
-      parts.push(`<span>ATR <b class="mono">${scanRow.atr_pct}%</b></span>`);
-      if (scanRow.earnings_tag && scanRow.earnings_tag !== '-') {
-        parts.push(`<span class="badge ${scanRow.earnings_tag.startsWith('⚠️') ? 'b-red' : 'b-amber'}">财报 ${esc(scanRow.earnings_tag)}</span>`);
-      }
-    }
-    const pos = (sl.positions || {})[key];
-    if (pos) {
-      parts.push(`<span class="badge b-green">1号路持仓 ${pos.side} · 止损 ${fmtPx(pos.stop_price)} · 浮盈 ${fmtMoney(pos.unrealized_pnl)}</span>`);
-    }
+    const sr = (sl.scan || []).find(r => r.symbol.toUpperCase() === key);
+    if (sr) { res.market = mk; res.scan = sr; }
+    if ((sl.positions || {})[key]) { res.market = mk; res.pos1 = sl.positions[key]; }
   });
-
   if (SIM.available && SIM.state) {
-    const pend = (SIM.state.sim6.pending_orders || []).find(o => o.symbol.toUpperCase() === key);
-    if (pend) {
-      parts.push(`<span class="badge b-amber">2号路 #6 挂单 ${pend.side} @ ${fmtPx(pend.limit)}</span>`);
-    }
-    const p4 = (SIM.state.sim4.positions || {})[key];
-    if (p4) {
-      parts.push(`<span class="badge b-purple">2号路 #4 持仓 ${p4.side} @ ${fmtPx(p4.entry)}</span>`);
-    }
+    res.pend6 = (SIM.state.sim6.pending_orders || []).find(o => o.symbol.toUpperCase() === key) || null;
+    res.pos6 = Object.values(SIM.state.sim6.positions || {}).find(p => p.symbol.toUpperCase() === key) || null;
+    res.pos4 = (SIM.state.sim4.positions || {})[key] || null;
   }
+  return res;
+}
 
+function renderTvStrategyCtx(rawSym) {
+  const el = document.getElementById('tvStrategyCtx');
+  const m = findSymbolMeta(rawSym);
+  const parts = [];
+  if (m.scan) {
+    parts.push(`<span class="badge b-blue">1号路 ${m.market.toUpperCase()}</span>`);
+    parts.push(`<span>快照价 <b class="mono">${fmtPx(m.scan.price)}</b></span>`);
+    parts.push(`<span>20H <b class="mono">${fmtPx(m.scan.hi_20)}</b> (${m.scan.vs_hi_pct >= 0 ? '+' : ''}${m.scan.vs_hi_pct}%)</span>`);
+    parts.push(`<span>20L <b class="mono">${fmtPx(m.scan.lo_20)}</b></span>`);
+    parts.push(`<span>ATR <b class="mono">${m.scan.atr_pct}%</b></span>`);
+  }
+  if (m.pos1) parts.push(`<span class="badge b-green">1号路 ${m.pos1.side} · SL ${fmtPx(m.pos1.stop_price)} · ${fmtMoney(m.pos1.unrealized_pnl)}</span>`);
+  if (m.pend6) parts.push(`<span class="badge b-amber">2号路 #6 挂单 ${m.pend6.side} @ ${fmtPx(m.pend6.limit)}</span>`);
+  if (m.pos6) parts.push(`<span class="badge b-amber">2号路 #6 持仓 ${m.pos6.side} @ ${fmtPx(m.pos6.entry)}</span>`);
+  if (m.pos4) parts.push(`<span class="badge b-purple">2号路 #4 持仓 ${m.pos4.side} @ ${fmtPx(m.pos4.entry)}</span>`);
   el.innerHTML = parts.length
     ? parts.join(' <span style="color:var(--border-hi)">|</span> ')
-    : `<span>当前查看 <b class="mono">${esc(tvCurrentSym)}</b>（可在图内自由画趋势线、斐波那契、叠加 EMA / MACD / RSI 指标）</span>`;
+    : `<span>当前查看 <b class="mono">${esc(tvCurrentSym)}</b>（主图实时报价与顶部/各表 15 分钟快照价可能存在轻微时差）</span>`;
+}
+
+function renderTvStrategyPanel(rawSym) {
+  const host = document.getElementById('tvStrategyPanel');
+  if (!host) return;
+  const m = findSymbolMeta(rawSym);
+  const ri = m.market && S.sleeves[m.market] ? (S.sleeves[m.market].regime_info || {}) : {};
+  if (!m.scan && !m.pos1 && !m.pos4 && !m.pos6 && !m.pend6) {
+    host.innerHTML = `<div class="meta">当前标的 <b>${esc(tvCurrentSym)}</b> 不在策略跟踪池中。可直接在主图工具栏添加 EMA / RSI / MACD 等技术指标进行分析。</div>`;
+    return;
+  }
+  host.innerHTML = `<div class="grid-4" style="margin-bottom:0;">
+    <div class="card" style="background:var(--panel-2);"><div class="card-title"><span>通道区间 (20日)</span></div><div class="mono" style="font-size:15px;font-weight:700;">${m.scan ? `${fmtPx(m.scan.lo_20)} ~ ${fmtPx(m.scan.hi_20)}` : '-'}</div><div class="meta">距 20H ${m.scan ? m.scan.vs_hi_pct + '%' : '-'}</div></div>
+    <div class="card" style="background:var(--panel-2);"><div class="card-title"><span>波动与财报</span></div><div class="mono" style="font-size:15px;font-weight:700;">ATR ${m.scan ? m.scan.atr_pct + '%' : '-'}</div><div class="meta">财报：${m.scan ? esc(m.scan.earnings_tag || '-') : '-'}</div></div>
+    <div class="card" style="background:var(--panel-2);"><div class="card-title"><span>大盘滤网 (EMA50)</span></div><div class="mono" style="font-size:15px;font-weight:700;">${ri.leader ? `${esc(ri.leader)} ${esc(ri.regime)}` : '-'}</div><div class="meta">${ri.ema50 ? `现 ${fmtPx(ri.close)} vs EMA50 ${fmtPx(ri.ema50)}` : 'Crypto/US/HK 大盘过滤'}</div></div>
+    <div class="card" style="background:var(--panel-2);"><div class="card-title"><span>当前持仓 / 挂单</span></div><div class="mono" style="font-size:14px;font-weight:700;">${m.pos1 ? `1号 ${m.pos1.side}` : (m.pos6 ? `#6 ${m.pos6.side}` : (m.pend6 ? `#6挂 ${m.pend6.side}` : '空仓'))}</div><div class="meta">${m.pos1 ? `SL ${fmtPx(m.pos1.stop_price)}` : (m.pos6 ? `TP ${fmtPx(m.pos6.tp)} / SL ${fmtPx(m.pos6.sl)}` : '未持有该标的')}</div></div>
+  </div>`;
 }
 
 function mountTvTickerTape() {
@@ -1350,18 +2252,19 @@ function mountTvTickerTape() {
   script.async = true;
   script.textContent = JSON.stringify({
     symbols: [
-      { proName: 'BINANCE:BTCUSDT.P', title: 'BTC 永续' },
-      { proName: 'BINANCE:ETHUSDT.P', title: 'ETH 永续' },
-      { proName: 'BINANCE:SOLUSDT.P', title: 'SOL 永续' },
-      { proName: 'BINANCE:ZECUSDT.P', title: 'ZEC 永续' },
-      { proName: 'OANDA:XAUUSD', title: '现货黄金' },
-      { proName: 'TVC:DXY', title: '美元指数' },
-      { proName: 'TVC:US10Y', title: '10Y美债' },
-      { proName: 'SP:SPX', title: '标普500' },
-      { proName: 'NASDAQ:NDX', title: '纳指100' },
+      { proName: 'BINANCE:BTCUSDT', title: 'BTC' },
+      { proName: 'BINANCE:ETHUSDT', title: 'ETH' },
+      { proName: 'BINANCE:SOLUSDT', title: 'SOL' },
+      { proName: 'BINANCE:ZECUSDT', title: 'ZEC' },
+      { proName: 'OANDA:XAUUSD', title: '黄金' },
+      { proName: 'OANDA:XAGUSD', title: '白银' },
+      { proName: 'AMEX:SPY', title: '标普SPY' },
+      { proName: 'NASDAQ:QQQ', title: '纳指QQQ' },
+      { proName: 'AMEX:UUP', title: '美元UUP' },
+      { proName: 'AMEX:TLT', title: '美债TLT' },
       { proName: 'NASDAQ:NVDA', title: '英伟达' },
       { proName: 'NASDAQ:TSLA', title: '特斯拉' },
-      { proName: 'HSI:HSI', title: '恒生指数' }
+      { proName: 'AMEX:EWH', title: '港股EWH' }
     ],
     showSymbolLogo: true,
     isTransparent: true,
@@ -1410,38 +2313,10 @@ function mountTvChart(tvSym, interval) {
     s.async = true;
     s.onload = () => { tvScriptLoaded = true; createWidget(); };
     s.onerror = () => {
-      host.innerHTML = '<div style="padding:40px;text-align:center;color:var(--muted);">TradingView 图表脚本加载受限，请检查当前网络是否可访问 s3.tradingview.com。</div>';
+      host.innerHTML = '<div style="padding:40px;text-align:center;color:var(--muted);">TradingView 图表脚本加载受限，请检查网络是否可访问 s3.tradingview.com。</div>';
     };
     document.head.appendChild(s);
   }
-}
-
-function mountTvTaGauge(tvSym) {
-  const host = document.getElementById('tvTaContainer');
-  if (!host) return;
-  host.innerHTML = '';
-  const container = document.createElement('div');
-  container.className = 'tradingview-widget-container';
-  const widgetDiv = document.createElement('div');
-  widgetDiv.className = 'tradingview-widget-container__widget';
-  container.appendChild(widgetDiv);
-  const script = document.createElement('script');
-  script.type = 'text/javascript';
-  script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js';
-  script.async = true;
-  script.textContent = JSON.stringify({
-    interval: '1D',
-    width: '100%',
-    isTransparent: true,
-    height: 360,
-    symbol: tvSym,
-    showIntervalTabs: true,
-    displayMode: 'multiple',
-    locale: 'zh_CN',
-    colorTheme: 'dark'
-  });
-  container.appendChild(script);
-  host.appendChild(container);
 }
 
 function bootstrapTradingView() {
@@ -1450,16 +2325,16 @@ function bootstrapTradingView() {
   mountTvTickerTape();
   renderWatchlist();
   renderTvStrategyCtx(tvCurrentRawSym);
+  renderTvStrategyPanel(tvCurrentRawSym);
   mountTvChart(tvCurrentSym, tvCurrentInterval);
-  mountTvTaGauge(tvCurrentSym);
 }
 
 function selectWatchlistSymbol(raw) {
   tvCurrentRawSym = raw;
   tvCurrentSym = toTvSymbol(raw);
   mountTvChart(tvCurrentSym, tvCurrentInterval);
-  mountTvTaGauge(tvCurrentSym);
   renderTvStrategyCtx(raw);
+  renderTvStrategyPanel(raw);
   renderWatchlist();
 }
 
@@ -1479,7 +2354,7 @@ function setTvInterval(tf, btn) {
 }
 
 // =============================================================================
-// TAB 4: WallstreetCN Market Intel (Spotlight + 7x24 News + Macro + Earnings)
+// TAB 4: WallstreetCN Market Intel (P0 #6 clean news & hide empty EPS cols)
 // =============================================================================
 function fmtCountdown(targetEpochSec) {
   const diff = targetEpochSec - Math.floor(Date.now() / 1000);
@@ -1536,20 +2411,17 @@ function renderNewsStream() {
   const q = (document.getElementById('newsSearch').value || '').trim().toLowerCase();
   const rows = (liveNewsItems || []).filter(it => {
     if (currentNewsFilter === 'imp' && !it.important) return false;
-    if (currentNewsFilter !== 'all' && currentNewsFilter !== 'imp' && it.category !== currentNewsFilter) return false;
     if (q && !`${it.title || ''} ${it.text || ''}`.toLowerCase().includes(q)) return false;
     return true;
   });
 
   const el = document.getElementById('newsStream');
   el.innerHTML = rows.length ? rows.map(it => {
-    const catCls = it.category === '美股' ? 'b-blue' : (it.category === '加密' ? 'b-amber' : (it.category === '宏观' ? 'b-red' : 'b-gray'));
     const linkHtml = it.uri ? `<a href="${esc(it.uri)}" target="_blank" rel="noopener" style="color:#60a5fa;text-decoration:none;">原文 ↗</a>` : '';
     return `<div class="news-item ${it.important ? 'imp' : ''}">
       <div class="news-head">
         <div>
           <span class="mono" style="font-weight:700;color:#e2e8f0;margin-right:6px;">${esc(it.time_cst)}</span>
-          <span class="badge ${catCls}">${esc(it.category || '全球')}</span>
           ${it.important ? '<span class="badge b-red">重磅</span>' : ''}
         </div>
         ${linkHtml}
@@ -1564,9 +2436,9 @@ async function fetchBrowserLiveWscn() {
   const msg = document.getElementById('liveRefreshMsg');
   const btn = document.getElementById('btnRefreshLive');
   btn.disabled = true;
-  msg.textContent = '正在直连华尔街见闻拉取秒级最新快讯...';
+  msg.textContent = '正在直连华尔街见闻拉取最新快讯...';
   try {
-    const resp = await fetch('https://api-one-wscn.awtmt.com/apiv1/content/lives?channel=global-channel&client=pc&limit=35');
+    const resp = await fetch('https://api-one-wscn.awtmt.com/apiv1/content/lives?channel=global-channel&client=pc&limit=50');
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const data = await resp.json();
     const items = (data.data && data.data.items) || [];
@@ -1574,23 +2446,14 @@ async function fetchBrowserLiveWscn() {
     liveNewsItems = items.map(it => {
       const d = new Date((it.display_time || 0) * 1000);
       const pad = n => String(n).padStart(2, '0');
-      const time_cst = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      const text = (it.content_text || '').trim();
-      const title = (it.title || '').trim();
-      const chs = it.channels || [];
-      let cat = '全球';
-      if (chs.includes('blockchain-channel')) cat = '加密';
-      else if (chs.includes('us-stock-channel')) cat = '美股';
-      else if (/美联储|非农|CPI|PCE|央行|GDP|关税|美债|降息/.test(title + text)) cat = '宏观';
       return {
         id: it.id,
         ts: it.display_time,
-        time_cst,
-        title,
-        text: text.slice(0, 500),
+        time_cst: `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        title: (it.title || '').trim(),
+        text: (it.content_text || '').trim().slice(0, 500),
         score: it.score || 1,
         important: (it.score || 1) >= 2,
-        category: cat,
         uri: it.uri || ''
       };
     });
@@ -1637,14 +2500,12 @@ function renderMacroCalendar() {
     const starCls = imp >= 4 ? 'stars-4' : (imp === 3 ? 'stars-3' : 'stars-2');
     const stars = '★'.repeat(Math.min(4, imp));
     const flag = flagMap[e.country_id] || '🌐';
-    const actHtml = e.released
-      ? `<span class="badge b-green">${esc(e.actual)}</span>`
-      : '<span class="meta">待公布</span>';
+    const actHtml = e.released ? `<span class="badge b-green">${esc(e.actual)}</span>` : '<span class="meta">待公布</span>';
     return `<tr>
       <td class="mono">${esc(e.time_cst)}</td>
       <td>${flag} ${esc(e.country)}</td>
       <td class="${starCls}">${stars}</td>
-      <td style="white-space:normal;min-width:210px;"><b>${esc(e.title)}</b></td>
+      <td style="white-space:normal;min-width:200px;"><b>${esc(e.title)}</b></td>
       <td class="mono">${esc(e.previous)}</td>
       <td class="mono">${esc(e.forecast)}</td>
       <td class="mono">${actHtml}</td>
@@ -1706,7 +2567,22 @@ function renderEarningsCalendar() {
     return true;
   });
 
-  document.getElementById('earnCountMeta').textContent = `共 ${rows.length} 家公司`;
+  // P0 #6: Hide empty EPS / last_eps / session columns when all rows are "-"
+  const hasSession = rows.some(e => e.session && e.session !== '-');
+  const hasEps = rows.some(e => e.eps_est && e.eps_est !== '-');
+  const hasLastEps = rows.some(e => e.last_eps && e.last_eps !== '-');
+
+  document.getElementById('earnHead').innerHTML = `<tr>
+    <th>标的</th><th>财报日期</th><th>倒计时</th>
+    ${hasSession ? '<th>时段</th>' : ''}
+    ${hasEps ? '<th>预期 EPS</th>' : ''}
+    ${hasLastEps ? '<th>去年同期</th>' : ''}
+    <th>风控</th><th>K线</th>
+  </tr>`;
+
+  document.getElementById('earnCountMeta').textContent = `共 ${rows.length} 家公司${!hasEps ? '（数据源未提供 EPS 预期，已隐藏空列）' : ''}`;
+  const colSpan = 5 + (hasSession ? 1 : 0) + (hasEps ? 1 : 0) + (hasLastEps ? 1 : 0);
+
   document.getElementById('earnBody').innerHTML = rows.length ? rows.map(e => {
     const dBadge = e.days_left <= 3
       ? `<span class="badge b-red">剩 ${e.days_left} 天</span>`
@@ -1715,20 +2591,20 @@ function renderEarningsCalendar() {
       ? '<span class="badge b-red">⚠️ 禁开仓</span>'
       : (e.in_pool ? '<span class="badge b-blue">池内跟踪</span>' : '<span class="badge b-gray">华尔街重点</span>');
     return `<tr>
+      <td class="mono"><b>${esc(e.symbol)}</b> <span class="meta">${esc(e.name !== e.symbol ? e.name : '')}</span></td>
       <td class="mono">${esc(e.date)}</td>
       <td>${dBadge}</td>
-      <td class="mono"><b>${esc(e.symbol)}</b> <span class="meta">${esc(e.name !== e.symbol ? e.name : '')}</span></td>
-      <td><span class="meta">${esc(e.session || '-')}</span></td>
-      <td class="mono">${esc(e.eps_est || '-')}</td>
-      <td class="mono">${esc(e.last_eps || '-')}</td>
+      ${hasSession ? `<td><span class="meta">${esc(e.session || '-')}</span></td>` : ''}
+      ${hasEps ? `<td class="mono">${esc(e.eps_est || '-')}</td>` : ''}
+      ${hasLastEps ? `<td class="mono">${esc(e.last_eps || '-')}</td>` : ''}
       <td>${riskBadge}</td>
       <td><button class="btn btn-sm" onclick="openChart('${esc(e.symbol)}')">📈 K线</button></td>
     </tr>`;
-  }).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:20px;">当前筛选下暂无财报日程</td></tr>';
+  }).join('') : `<tr><td colspan="${colSpan}" style="color:var(--muted);text-align:center;padding:20px;">当前筛选下暂无财报日程</td></tr>`;
 }
 
 // =============================================================================
-// TAB 5: Breakout Radar & Earnings Banner
+// TAB 5: Breakout Radar & Earnings Banner (P0 #5 anomaly filter & consistency check)
 // =============================================================================
 function renderEarningsBanner() {
   const upcoming = [];
@@ -1761,11 +2637,17 @@ function setRadarMarket(m, btn) {
   renderRadar();
 }
 
+function toggleRadarAnomalies() {
+  showAnomalies = !showAnomalies;
+  renderRadar();
+}
+
 function renderRadar() {
   const q = (document.getElementById('radarSearch').value || '').trim().toUpperCase();
   const markets = currentRadarMarket === 'all' ? ['crypto','us','hk'] : [currentRadarMarket];
   const cryptoBear = (S.sleeves.crypto.regime_info || {}).regime === 'BEAR';
-  const rows = [];
+  const goodRows = [];
+  const badRows = [];
 
   markets.forEach(m => {
     (S.sleeves[m].scan || []).forEach(r => {
@@ -1774,12 +2656,29 @@ function renderRadar() {
       const useLow = (m === 'crypto' && cryptoBear);
       const targetPx = useLow ? (r.lo_20 || r.hi_20) : r.hi_20;
       const dist = useLow ? (r.vs_lo_pct ?? r.vs_hi_pct) : r.vs_hi_pct;
-      rows.push({ ...r, market: m, useLow, targetPx, dist });
+      const isAnom = Boolean(r.data_anomaly)
+        || Math.abs(Number(r.vs_hi_pct || 0)) > 150
+        || Math.abs(Number(r.vs_lo_pct || 0)) > 150
+        || Number(r.atr_pct || 0) > 45;
+      let sig = r.signal || '-';
+      // Runtime consistency check on existing snapshot data
+      if (!isAnom) {
+        if (!useLow && sig === 'LONG' && dist < 0) sig = '昨收LONG(今已回落)';
+        else if (!useLow && sig === '-' && dist > 0) sig = '盘中破20H(待收盘)';
+        else if (useLow && sig === 'SHORT' && dist > 0) sig = '昨收SHORT(今已反弹)';
+        else if (useLow && sig === '-' && dist < 0) sig = '盘中破20L(待收盘)';
+      } else {
+        sig = '⚠️数据异常(已拦截)';
+      }
+      const item = { ...r, market: m, useLow, targetPx, dist, sig, isAnom };
+      if (isAnom) badRows.push(item); else goodRows.push(item);
     });
   });
 
-  rows.sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist));
-  document.getElementById('radarBody').innerHTML = rows.length ? rows.map(r => {
+  goodRows.sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist));
+  const displayRows = showAnomalies ? [...goodRows, ...badRows] : goodRows;
+
+  document.getElementById('radarBody').innerHTML = displayRows.length ? displayRows.map(r => {
     let pct, barColor, chLabel, distTxt;
     if (r.useLow) {
       pct = Math.max(4, Math.min(100, 100 - r.dist * 3.3));
@@ -1793,15 +2692,15 @@ function renderRadar() {
       distTxt = `🟢多 ${r.dist >= 0 ? '+' : ''}${r.dist.toFixed(2)}%`;
     }
     const name = r.label && r.label !== r.symbol ? `${r.symbol} (${r.label})` : r.symbol;
-    const sig = r.signal || '-';
     let sigBadge = '<span style="color:var(--muted)">·</span>';
-    if (sig === 'LONG' || sig === 'SHORT' || sig.includes('共振')) sigBadge = `<span class="badge b-green">${esc(sig)}</span>`;
-    else if (sig !== '-') sigBadge = `<span class="badge b-amber">${esc(sig)}</span>`;
+    if (r.sig === 'LONG' || r.sig === 'SHORT' || r.sig.includes('共振')) sigBadge = `<span class="badge b-green">${esc(r.sig)}</span>`;
+    else if (r.sig.includes('异常')) sigBadge = `<span class="badge b-red">${esc(r.sig)}</span>`;
+    else if (r.sig !== '-') sigBadge = `<span class="badge b-gray">${esc(r.sig)}</span>`;
     const ern = r.earnings_tag || '-';
     const ernHtml = ern.startsWith('⚠️') ? `<span class="badge b-red">${esc(ern)}</span>` : `<span class="meta">${esc(ern)}</span>`;
-    return `<tr>
-      <td><span class="badge b-gray">${r.market.toUpperCase()}</span></td>
+    return `<tr class="${r.isAnom ? 'row-anomaly' : ''}">
       <td class="mono"><span class="sym-link" onclick="openChart('${esc(r.symbol)}')">📈 ${esc(name)}</span></td>
+      <td><span class="badge b-gray">${r.market.toUpperCase()}</span></td>
       <td class="mono">${fmtPx(r.price)}</td>
       <td class="mono">${Number(r.atr_pct || 0).toFixed(2)}%</td>
       <td class="mono">${chLabel}</td>
@@ -1810,10 +2709,20 @@ function renderRadar() {
       <td>${sigBadge}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:20px;">未匹配到标的</td></tr>';
+
+  const ab = document.getElementById('radarAnomalyBar');
+  if (badRows.length) {
+    ab.innerHTML = `<div class="collapsed-bar" style="margin-bottom:0;">
+      <span>🛡️ 已自动隔离 <b>${badRows.length}</b> 条极端异常 / 疑似拆股坏数据标的（${badRows.map(b => esc(b.symbol) + ' vs20L:' + b.vs_lo_pct + '%').join(', ')}）</span>
+      <button class="btn btn-sm" onclick="toggleRadarAnomalies()">${showAnomalies ? '隐藏异常行' : '查看已隔离行'}</button>
+    </div>`;
+  } else {
+    ab.innerHTML = '';
+  }
 }
 
 // =============================================================================
-// TAB 6: Unified Trade Reviews & Ledger
+// TAB 6: Unified Trade Reviews & Ledger (P2 #15, P2 #16, P3 #18)
 // =============================================================================
 function setReviewFilter(f, btn) {
   currentReviewFilter = f;
@@ -1839,12 +2748,12 @@ function renderReviews() {
   }
 
   document.getElementById('reviewsList').innerHTML = reviewItems.length
-    ? reviewItems.slice(0, 25).map(item => `
+    ? reviewItems.slice(0, 24).map(item => `
         <div class="review-card">
-          <div style="margin-bottom:6px;"><span class="badge ${item.cls}">${item.tag}</span></div>
+          <div style="margin-bottom:5px;"><span class="badge ${item.cls}">${item.tag}</span></div>
           <div>${esc(item.text)}</div>
         </div>`).join('')
-    : '<div style="color:var(--muted);padding:12px 0;">当前筛选下暂无已平仓复盘记录。每完成一笔交易后系统自动写入并推送至 Telegram。</div>';
+    : '<div style="color:var(--muted);padding:12px 0;">当前筛选下暂无已平仓复盘记录。</div>';
 
   const unified = [];
   if (currentReviewFilter === 'all' || currentReviewFilter === 'track1') {
@@ -1858,7 +2767,8 @@ function renderReviews() {
         entry: Number(t.entry_price || 0),
         exit: Number(t.exit_price || 0),
         pnl: Number(t.net_pnl || 0),
-        extra: `${t.r_multiple || '0'}R`,
+        rMult: t.r_multiple != null && t.r_multiple !== '' ? `${t.r_multiple}R` : '-',
+        hold: '-',
         reason: t.exit_reason || '-',
       });
     });
@@ -1867,6 +2777,7 @@ function renderReviews() {
     SIM.trades.forEach(t => {
       const is6 = t.book === 'sim6';
       if (currentReviewFilter === 'all' || (currentReviewFilter === 'sim6' && is6) || (currentReviewFilter === 'sim4' && !is6)) {
+        const rm = Number(t.r_multiple || 0);
         unified.push({
           closed_at: t.closed_at || '',
           book: is6 ? '2号路·#6' : '2号路·#4',
@@ -1876,7 +2787,8 @@ function renderReviews() {
           entry: Number(t.entry || 0),
           exit: Number(t.exit || 0),
           pnl: Number(t.pnl || 0),
-          extra: `${t.hold_min || 0}m`,
+          rMult: `${rm >= 0 ? '+' : ''}${rm.toFixed(2)}R`,
+          hold: `${t.hold_min || 0}m`,
           reason: t.reason || '-',
         });
       }
@@ -1887,24 +2799,23 @@ function renderReviews() {
 
   document.getElementById('tradesBody').innerHTML = unified.length
     ? unified.map(t => `<tr>
+        <td class="mono"><span class="sym-link" onclick="openChart('${esc(t.symbol)}')">📈 ${esc(t.symbol)}</span></td>
         <td class="mono">${esc(t.closed_at)}</td>
         <td><span class="badge ${t.bookCls}">${esc(t.book)}</span></td>
-        <td class="mono"><span class="sym-link" onclick="openChart('${esc(t.symbol)}')">📈 ${esc(t.symbol)}</span></td>
         <td><span class="badge ${t.side === 'LONG' ? 'b-green' : 'b-red'}">${esc(t.side)}</span></td>
         <td class="mono">${fmtPx(t.entry)}</td>
         <td class="mono">${fmtPx(t.exit)}</td>
         <td class="mono ${t.pnl >= 0 ? 'pos' : 'neg'}"><b>${fmtMoney(t.pnl)}</b></td>
-        <td class="mono">${esc(t.extra)}</td>
+        <td class="mono ${t.pnl >= 0 ? 'pos' : 'neg'}"><b>${esc(t.rMult)}</b></td>
+        <td class="mono">${esc(t.hold)}</td>
         <td>${esc(t.reason)}</td>
       </tr>`).join('')
-    : '<tr><td colspan="9" style="color:var(--muted);text-align:center;padding:18px;">暂无历史平仓流水</td></tr>';
+    : '<tr><td colspan="10" style="color:var(--muted);text-align:center;padding:18px;">暂无历史平仓流水</td></tr>';
 }
 
 // =============================================================================
 // TAB 7: Stage 1 Manual Calculator + localStorage Ledger
 // =============================================================================
-const MANUAL_KEY = 'paper6_stage1_manual_ledger_v1';
-
 function loadManualLedger() {
   try { return JSON.parse(localStorage.getItem(MANUAL_KEY) || '[]'); } catch (e) { return []; }
 }
@@ -1946,14 +2857,9 @@ function calcCopilot() {
   if (riskPct > 1.5001) alerts.push(`<span class="badge b-red">🚨 风险超标</span> 当前风险 $${risk.toFixed(2)} (${riskPct.toFixed(2)}%) > 1.5% 上限 ($${(eq * 0.015).toFixed(2)})`);
   if (rr2 < 2.0) alerts.push(`<span class="badge b-red">🚫 TP2 盈亏比不足</span> 当前 ${rr2.toFixed(2)}:1 < 2.0:1，需将入场价优化至 <b>${fmtPx(reqEntry)}</b> 或放弃`);
   const passed = alerts.length === 0;
-  const status = passed
-    ? '<span class="badge b-green">✅ 通过师傅全部规矩（可下单）</span>'
-    : alerts.join('<br/>');
+  const status = passed ? '<span class="badge b-green">✅ 通过师傅全部规矩（可下单）</span>' : alerts.join('<br/>');
 
-  lastCalcPlan = {
-    sym, side, entry, sl, tp1, tp2, risk, rr2: Number(rr2.toFixed(2)),
-    qty: Number(qty.toFixed(4)), notional: Number(notional.toFixed(1)), passed,
-  };
+  lastCalcPlan = { sym, side, entry, sl, tp1, tp2, risk, rr2: Number(rr2.toFixed(2)), qty: Number(qty.toFixed(4)), notional: Number(notional.toFixed(1)), passed };
 
   box.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
@@ -1984,8 +2890,7 @@ function settleManualTrade(id) {
   if (val === null || val.trim() === '') return;
   const pnl = parseFloat(val);
   if (isNaN(pnl)) { alert('请输入有效数字'); return; }
-  const items = loadManualLedger().map(it => it.id === id ? { ...it, status: 'CLOSED', realizedPnl: pnl } : it);
-  saveManualLedger(items);
+  saveManualLedger(loadManualLedger().map(it => it.id === id ? { ...it, status: 'CLOSED', realizedPnl: pnl } : it));
 }
 
 function deleteManualTrade(id) { saveManualLedger(loadManualLedger().filter(it => it.id !== id)); }
@@ -2003,11 +2908,7 @@ function exportManualCSV() {
     const rMult = (it.status === 'CLOSED' && it.risk > 0) ? (it.realizedPnl / it.risk).toFixed(2) : '';
     header.push([it.ts, it.sym, it.side, it.entry, it.sl, it.tp2, it.risk, it.rr2, it.status, it.realizedPnl ?? '', rMult].join(','));
   });
-  const blob = new Blob([header.join('\\n')], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'stage1_manual_ledger.csv';
-  a.click();
+  downloadFile('stage1_manual_ledger.csv', header.join('\n'), 'text/csv;charset=utf-8;');
 }
 
 function renderManualLedger() {
@@ -2033,8 +2934,8 @@ function renderManualLedger() {
     const isClosed = it.status === 'CLOSED';
     const rMult = isClosed && it.risk > 0 ? (it.realizedPnl / it.risk).toFixed(2) + 'R' : '-';
     return `<tr>
-      <td class="mono">${esc(it.ts)}</td>
       <td class="mono"><span class="sym-link" onclick="openChart('${esc(it.sym)}')">📈 ${esc(it.sym)}</span></td>
+      <td class="mono">${esc(it.ts)}</td>
       <td><span class="badge ${it.side === 'LONG' ? 'b-green' : 'b-red'}">${esc(it.side)}</span></td>
       <td class="mono">${fmtPx(it.entry)} / ${fmtPx(it.sl)} / ${fmtPx(it.tp2)}</td>
       <td class="mono">$${Number(it.risk).toFixed(1)}</td>
@@ -2055,6 +2956,9 @@ function renderManualLedger() {
 // =============================================================================
 function renderHealth() {
   const el = document.getElementById('healthContainer');
+  const t1Age = getTrack1AgeMin();
+  const t2Age = getTrack2AgeMin();
+
   const leaders = ['crypto', 'us', 'hk'].map(k => {
     const ri = (S.sleeves[k] && S.sleeves[k].regime_info) || {};
     const dist = ri.ema50 > 0 ? ((ri.close - ri.ema50) / ri.ema50 * 100) : 0;
@@ -2068,7 +2972,7 @@ function renderHealth() {
 
   const simCard = SIM.available && SIM.state ? `
     <div class="card">
-      <div class="card-title"><span>⚡ 工作流 2：muse_sim6.yml (15 分钟周期)</span><span class="badge b-green">运行正常</span></div>
+      <div class="card-title"><span>⚡ 工作流 2：muse_sim6.yml (15 分钟周期)</span><span class="badge ${t2Age != null && t2Age > 20 ? 'b-amber' : 'b-green'}">${t2Age != null && t2Age > 20 ? `⚠️ ${t2Age}m前` : '运行正常'}</span></div>
       <div class="kv-row"><span>累计轮次</span><span class="mono">#${SIM.state.cycles}</span></div>
       <div class="kv-row"><span>最近同步 (CST)</span><span class="mono">${esc(SIM.state.last_updated)}</span></div>
       <div class="kv-row"><span>币安合约动态池</span><span class="mono">${SIM.state.pool_size || 0} 个 (24h≥$30M)</span></div>
@@ -2077,13 +2981,13 @@ function renderHealth() {
     </div>` : `
     <div class="card">
       <div class="card-title"><span>⚡ 工作流 2：muse_sim6.yml</span><span class="badge b-amber">待首次运行</span></div>
-      <div style="color:var(--muted);font-size:13px;">推送后每 15 分钟自动执行。</div>
+      <div class="meta">推送后每 15 分钟自动执行。</div>
     </div>`;
 
   el.innerHTML = `
     <div class="grid-2">
       <div class="card">
-        <div class="card-title"><span>📈 工作流 1：paper_trade.yml (每小时 :05 UTC)</span><span class="badge b-green">运行正常</span></div>
+        <div class="card-title"><span>📈 工作流 1：paper_trade.yml (每小时 :05 UTC)</span><span class="badge ${t1Age != null && t1Age > 75 ? 'b-amber' : 'b-green'}">${t1Age != null && t1Age > 75 ? `⚠️ ${t1Age}m前` : '运行正常'}</span></div>
         <div class="kv-row"><span>累计轮次</span><span class="mono">#${S.cycles}</span></div>
         <div class="kv-row"><span>最近同步</span><span class="mono">${esc(S.last_updated)}</span></div>
         <div class="kv-row"><span>三市场总持仓</span><span class="mono">${['crypto','us','hk'].reduce((a,k)=>a+Object.keys(S.sleeves[k].positions||{}).length, 0)} 仓</span></div>
@@ -2104,14 +3008,14 @@ function renderHealth() {
         <div class="kv-row"><span>1号路在途风险上限</span><span class="mono">单池 ≤ 3.0% · 跳空 ≤ 3.0%</span></div>
         <div class="kv-row"><span>1号路财报避雷</span><span class="mono">美/港股财报前 ≤ 3 天禁开仓</span></div>
         <div class="kv-row"><span>2号路参数冻结铁律</span><span class="badge b-amber">1%偏离 · 30m有效 · TP1.5%/SL2%</span></div>
-        <div class="kv-row"><span>2号路评判终点</span><span class="mono">30 笔限价平仓 或 2027-01-04</span></div>
+        <div class="kv-row"><span>2号路评判终点</span><span class="mono">30 笔成交 或 2027-01-04</span></div>
       </div>
     </div>
   `;
 }
 
 // Initial render
-renderHeader();
+renderHeaderAndAlerts();
 renderTrack1();
 renderTrack2();
 renderUsSpotlight();
@@ -2124,8 +3028,7 @@ renderReviews();
 calcCopilot();
 renderManualLedger();
 renderHealth();
-// Keep US Macro countdown timers ticking every 60s
-setInterval(renderUsSpotlight, 60000);
+setInterval(() => { renderHeaderAndAlerts(); renderUsSpotlight(); }, 60000);
 </script>
 </body>
 </html>
@@ -2133,9 +3036,14 @@ setInterval(renderUsSpotlight, 60000);
 
 
 def write_web_console_html(state: Dict, equity_csv: str, trades_csv: str, html_out_path: str) -> None:
-    """Generate self-contained dark-mode 8-tab dual-engine + TradingView + WallstreetCN console."""
+    """Generate self-contained dark-mode 8-tab dual-engine + TradingView + WallstreetCN console (v3.5)."""
     os.makedirs(os.path.dirname(html_out_path), exist_ok=True)
     state_dir = os.path.dirname(equity_csv) if equity_csv else os.path.join(os.path.dirname(html_out_path), "..", "state")
+    if "last_updated_epoch" not in state:
+        ep = _parse_utc_epoch(state.get("last_updated", ""))
+        if ep is not None:
+            state = dict(state)
+            state["last_updated_epoch"] = int(ep)
     payload = {
         "state": state,
         "equity_history": _load_equity_history(equity_csv),

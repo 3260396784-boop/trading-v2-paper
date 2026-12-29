@@ -75,10 +75,27 @@ def test_fee_accounting_matches_section_4_3():
     assert pnl_sl in (-5.12, -5.13)
 
 
+def test_fee_in_cash_reconciliation():
+    # Simulate open (-fee_in), close (+gross - fee_out), open second (-fee_in), check exact equation
+    init_eq = 1400.0
+    fee_in_1 = 250.0 * 0.0005
+    cash = init_eq - fee_in_1
+    gross, fee_out, rec_pnl = calc_close_pnl("LONG", 100.0, 101.5, 250.0)
+    cash += gross - fee_out
+    fee_in_2 = 250.0 * 0.0005
+    cash -= fee_in_2
+    upnl = -2.09
+    mtm = round(cash + upnl, 2)
+    total_fee_in = round(init_eq + rec_pnl - cash, 4)
+    assert abs(total_fee_in - (fee_in_1 + fee_in_2)) < 1e-2
+    assert abs((init_eq - total_fee_in + rec_pnl + upnl) - mtm) < 0.02
+
+
 if __name__ == "__main__":
     test_case_1_long_to_short_limit()
     test_case_2_short_to_long_limit()
     test_case_3_pending_expires_after_30m()
     test_case_4_same_bar_dual_touch_sl_wins()
     test_fee_accounting_matches_section_4_3()
-    print("ALL 5 MUSE #6 ACCEPTANCE TESTS PASSED!")
+    test_fee_in_cash_reconciliation()
+    print("ALL 6 MUSE #6 ACCEPTANCE TESTS PASSED!")

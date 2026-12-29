@@ -81,63 +81,40 @@ def _cst_str(ts: int, fmt: str = "%Y-%m-%d %H:%M") -> str:
     return datetime.fromtimestamp(ts, tz=CST).strftime(fmt)
 
 
-def fetch_wscn_lives(limit_global: int = 35) -> List[Dict]:
-    """Fetch 7x24 global, US-stock, and crypto live newsflashes in parallel."""
-    channels = [
-        ("global-channel", limit_global, "全球"),
-        ("us-stock-channel", 15, "美股"),
-        ("blockchain-channel", 12, "加密"),
-    ]
-
-    def _one(ch_def):
-        ch, lim, default_cat = ch_def
-        url = f"https://api-one-wscn.awtmt.com/apiv1/content/lives?channel={ch}&client=pc&limit={lim}"
-        try:
-            payload = _get_json(url, timeout=8)
-            return default_cat, (payload.get("data", {}).get("items") or [])
-        except Exception:
-            return default_cat, []
+def fetch_wscn_lives(limit_global: int = 50) -> List[Dict]:
+    """Fetch clean 7x24 global live newsflashes from WallstreetCN (no mislabeled category tags)."""
+    url = f"https://api-one-wscn.awtmt.com/apiv1/content/lives?channel=global-channel&client=pc&limit={limit_global}"
+    try:
+        payload = _get_json(url, timeout=10)
+        items = payload.get("data", {}).get("items") or []
+    except Exception:
+        return []
 
     merged: Dict[int, Dict] = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-        for default_cat, items in ex.map(_one, channels):
-            for it in items:
-                iid = it.get("id")
-                if not iid:
-                    continue
-                ts = int(it.get("display_time") or 0)
-                text = (it.get("content_text") or "").strip()
-                title = (it.get("title") or "").strip()
-                if not text and not title:
-                    continue
-                score = int(it.get("score") or 1)
-                ch_list = it.get("channels") or []
-                if "blockchain-channel" in ch_list or default_cat == "加密":
-                    cat = "加密"
-                elif "us-stock-channel" in ch_list or default_cat == "美股":
-                    cat = "美股"
-                elif any(k in (title + text) for k in ("美联储", "非农", "CPI", "PCE", "央行", "GDP", "关税", "美债", "降息")):
-                    cat = "宏观"
-                else:
-                    cat = default_cat
-
-                prev = merged.get(iid)
-                if prev is None or score > prev["score"]:
-                    merged[iid] = {
-                        "id": iid,
-                        "ts": ts,
-                        "time_cst": _cst_str(ts, "%m-%d %H:%M") if ts else "",
-                        "date_cst": _cst_str(ts, "%Y-%m-%d") if ts else "",
-                        "title": title,
-                        "text": text[:500],
-                        "score": score,
-                        "important": score >= 2,
-                        "category": cat,
-                        "uri": it.get("uri") or "",
-                    }
+    for it in items:
+        iid = it.get("id")
+        if not iid:
+            continue
+        ts = int(it.get("display_time") or 0)
+        text = (it.get("content_text") or "").strip()
+        title = (it.get("title") or "").strip()
+        if not text and not title:
+            continue
+        score = int(it.get("score") or 1)
+        merged[iid] = {
+            "id": iid,
+            "ts": ts,
+            "time_cst": _cst_str(ts, "%m-%d %H:%M") if ts else "",
+            "date_cst": _cst_str(ts, "%Y-%m-%d") if ts else "",
+            "title": title,
+            "text": text[:500],
+            "score": score,
+            "important": score >= 2,
+            "uri": it.get("uri") or "",
+        }
 
     out = sorted(merged.values(), key=lambda x: x["ts"], reverse=True)
-    return out[:55]
+    return out[:50]
 
 
 def fetch_wscn_macro_calendar() -> Tuple[List[Dict], List[Dict]]:

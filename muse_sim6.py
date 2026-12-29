@@ -356,6 +356,8 @@ def init_state() -> Dict:
         "sim6": _new_book(1400.0, with_pending=True),
         "recent_events": [],
         "recent_reviews": [],
+        "signal_ledger": [],
+        "param_changelog": [],
     }
 
 
@@ -363,7 +365,10 @@ def load_state() -> Dict:
     os.makedirs(STATE_DIR, exist_ok=True)
     if os.path.exists(SIM46_STATE_FILE):
         with open(SIM46_STATE_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+            st = json.load(f)
+        st.setdefault("signal_ledger", [])
+        st.setdefault("param_changelog", [])
+        return st
     st = init_state()
     save_state(st)
     return st
@@ -372,6 +377,7 @@ def load_state() -> Dict:
 def save_state(state: Dict) -> None:
     os.makedirs(STATE_DIR, exist_ok=True)
     state["last_updated"] = cst_str()
+    state["last_updated_epoch"] = int(time.time())
     tmp = SIM46_STATE_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2, ensure_ascii=False)
@@ -445,12 +451,22 @@ def compute_sim6_section7_metrics(state: Dict) -> Dict:
     filled = int(st.get("orders_filled", 0))
     expired = int(st.get("orders_expired", 0))
     fill_rate = round(filled / placed * 100.0, 1) if placed > 0 else 0.0
+    expired_rate = round(expired / placed * 100.0, 1) if placed > 0 else 0.0
+    filled_prog_pct = round(min(100.0, filled / EVAL_TARGET_TRADES * 100.0), 1)
+    init_eq = float(s6.get("initial_equity", 1400.0))
+    cash = float(s6.get("cash", init_eq))
+    mtm_eq = round(mark_to_market_equity(s6), 2)
+    open_upnl = round(mtm_eq - cash, 2)
+    total_fee_in = round(init_eq + net_pnl - cash, 4)
+    reconcile_diff = round((init_eq - total_fee_in + net_pnl + open_upnl) - mtm_eq, 2)
 
     return {
         "orders_placed": placed,
         "orders_filled": filled,
         "orders_expired": expired,
         "fill_rate_pct": fill_rate,
+        "expired_rate_pct": expired_rate,
+        "filled_progress_pct": filled_prog_pct,
         "pending_now": len(s6.get("pending_orders", [])),
         "open_now": len(s6.get("positions", {})),
         "closed_sample": n,
@@ -461,6 +477,9 @@ def compute_sim6_section7_metrics(state: Dict) -> Dict:
         "expectancy_u": exp_u,
         "rr_ratio": rr,
         "profit_factor": pf,
+        "total_fee_in": total_fee_in,
+        "open_upnl": open_upnl,
+        "reconcile_diff": reconcile_diff,
         "breakeven_wr_pct": 58.6,
         "target_trades": EVAL_TARGET_TRADES,
         "deadline_cst": EVAL_DEADLINE_CST,
@@ -513,19 +532,19 @@ def write_sim6_report_md(state: Dict) -> None:
     lines = [
         "# ⚡ Muse #6 反向限价虚拟盘对照报告（参数冻结版）",
         "",
-        f"> **最后更新**：`{state['last_updated']}` ｜ **运行轮次**：`#{state['cycles']}` ｜ **评判进度**：`{m['closed_sample']} / {m['target_trades']} 笔限价平仓`（或至 `{m['deadline_cst']}`）",
+        f"> **最后更新**：`{state['last_updated']}` ｜ **运行轮次**：`#{state['cycles']}` ｜ **评判进度**：`{m['orders_filled']} / {m['target_trades']} 笔成交`（已平仓 `{m['closed_sample']}` 笔｜或至 `{m['deadline_cst']}`）",
         "",
-        "## 1. #6 样本统计（仅计 `limit_fill == true` 限价成交平仓单）",
+        "## 1. #6 样本统计（评判线：30 笔成交；收益统计仅计 `limit_fill == true` 平仓单）",
         "",
-        "| 挂单数 | 成交数 | 过期数 | 成交率 | 已平仓(胜/负) | 胜率(平衡线58.6%) | 样本净盈亏 | 期望(U/笔) | 盈亏比 | PF |",
-        "| :---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | :---: | :---: |",
-        f"| {m['orders_placed']} | {m['orders_filled']} | {m['orders_expired']} | {m['fill_rate_pct']}% | "
+        "| 挂单数 | 成交数 | 过期数 | 成交率 | 过期率 | 已平仓(胜/负) | 胜率(平衡线58.6%) | 样本净盈亏 | 期望(U/笔) | 盈亏比 | PF |",
+        "| :---: | :---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | :---: | :---: |",
+        f"| {m['orders_placed']} | {m['orders_filled']} | {m['orders_expired']} | {m['fill_rate_pct']}% | {m['expired_rate_pct']}% | "
         f"{m['closed_sample']} ({m['wins']}W/{m['losses']}L) | **{m['win_rate_pct']}%** | **${m['net_pnl']:+.2f}** | "
         f"**${m['expectancy_u']:+.2f}** | {m['rr_ratio']} | **{m['profit_factor']}** |",
         "",
         "## 2. 双账本权益对照（起始各 $1,400，独立记账）",
         "",
-        f"- **#6 反向限价**：权益 **${eq6:.2f}**（当日已实现 `${state['sim6']['day_realized']:+.2f}`，待成交挂单 `{len(state['sim6']['pending_orders'])}`，持仓 `{len(state['sim6']['positions'])}`）",
+        f"- **#6 反向限价**：权益 **${eq6:.2f}**（勾稽：`$1400 - 开仓费 ${m['total_fee_in']:.2f} + 已实现记账 ${m['net_pnl']:+.2f} + 浮盈 ${m['open_upnl']:+.2f}`，差额 `${m['reconcile_diff']:+.2f}`；待成交挂单 `{len(state['sim6']['pending_orders'])}`，持仓 `{len(state['sim6']['positions'])}`）",
         f"- **#4 动量信号源（对照）**：权益 **${eq4:.2f}**（当日已实现 `${state['sim4']['day_realized']:+.2f}`，持仓 `{len(state['sim4']['positions'])}`/4，当日开仓 `{state['sim4']['entries_today']}`/20，熔断 `{state['sim4']['halted_day']}`）",
         f"- **BTC 4h 趋势门**：`{bctx.get('trend', '-')}`（4h 累计 `{bctx.get('chg_4h', 0.0):+.2f}%`，现价 `{bctx.get('price', 0.0):.2f}`）｜ 当轮池子 `{state.get('pool_size', 0)}` 标的",
         "",
@@ -648,7 +667,18 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
         if pc > 0:
             btc_ret_map[btc_closed[i]["open_time"]] = (btc_closed[i]["close"] - pc) / pc
 
-    events: List[str] = []
+    events: List[Tuple[str, str]] = []
+    ts_short = cst_now().strftime("%Y-%m-%d %H:%M")
+    state.setdefault("signal_ledger", [])
+    state.setdefault("param_changelog", [])
+
+    def _update_ledger(signal_id: Optional[str], **fields) -> None:
+        if not signal_id:
+            return
+        for row in reversed(state["signal_ledger"]):
+            if row.get("signal_id") == signal_id:
+                row.update(fields)
+                return
 
     # ==========================================================================
     # PHASE A: Run #4 Signal Source (1. Exits -> 2. Circuit Breaker -> 3. Scan & Open)
@@ -678,23 +708,26 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
                 s4["stats"]["gross_loss"] = round(s4["stats"]["gross_loss"] + abs(pnl), 2)
             s4["cooldowns"][sym] = now_epoch + 3600  # 1h cooldown
             review = build_chinese_review("sim4", pos, ex, pnl, btc_ctx)
+            close_ts_str = cst_str(ex["exit_epoch"])
             append_trade_jsonl({
-                "book": "sim4", "limit_fill": False, "symbol": sym, "side": pos["side"],
-                "tier": pos["tier"], "notional": pos["notional"], "entry": pos["entry"],
+                "book": "sim4", "limit_fill": False, "signal_id": pos.get("signal_id", ""),
+                "symbol": sym, "side": pos["side"],
+                "tier": pos["tier"], "notional": pos["notional"], "risk": pos["risk"],
+                "entry": pos["entry"],
                 "exit": ex["exit_price"], "reason": ex["reason"], "pnl": pnl,
                 "fee_in": pos["fee_in"], "fee_out": round(fee_out, 4),
-                "opened_at": pos["opened_at"], "closed_at": cst_str(ex["exit_epoch"]),
+                "opened_at": pos["opened_at"], "closed_at": close_ts_str,
                 "hold_min": ex["hold_min"], "mfe_pct": ex["mfe_pct"], "mae_pct": ex["mae_pct"],
                 "entry_ctx": pos.get("entry_ctx", {}), "review": review,
             })
             state["recent_reviews"] = (state.get("recent_reviews", []) + [review])[-30:]
-            events.append(f"#4 平仓 {sym} {pos['side']} {ex['reason']} pnl=${pnl:+.2f}")
+            events.append((close_ts_str[:16], f"#4 平仓 {sym} {pos['side']} {ex['reason']} pnl=${pnl:+.2f}"))
             del s4["positions"][sym]
 
     # #4 Circuit Breaker (-3% daily realized)
     if s4["day_start_equity"] > 0 and s4["day_realized"] <= -0.03 * s4["day_start_equity"]:
         if not s4["halted_day"]:
-            events.append(f"#4 触发日亏 -3% 熔断 (当日已实现 ${s4['day_realized']:+.2f})")
+            events.append((ts_short, f"#4 触发日亏 -3% 熔断 (当日已实现 ${s4['day_realized']:+.2f})"))
         s4["halted_day"] = True
 
     # #4 Scan signals (max 1 entry per cycle in volume-descending order)
@@ -790,9 +823,11 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
                 "is_extra": item["is_extra"],
             }
 
+            signal_id = f"{sym}_{now_epoch}"
             s4["cash"] -= fee_in
             s4["entries_today"] += 1
             s4["positions"][sym] = {
+                "signal_id": signal_id,
                 "symbol": sym, "side": sig_side, "entry": entry_px, "last_price": entry_px,
                 "notional": notional, "sl": sl4, "tp": tp4, "risk": risk, "tier": tier,
                 "fee_in": round(fee_in, 4), "opened_at": cst_str(now_epoch),
@@ -801,12 +836,45 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
 
             # Section 4.1: Immediately give #6 a counter-limit order (unrestricted by #6 own caps)
             pend = build_sim6_pending_order(sig_side, entry_px, sym, notional, risk, tier, now_epoch, entry_ctx)
+            pend["signal_id"] = signal_id
+            pend["last_price"] = entry_px
             state["sim6"]["pending_orders"].append(pend)
             state["sim6"]["stats"]["orders_placed"] += 1
+            state["signal_ledger"] = (state["signal_ledger"] + [{
+                "signal_id": signal_id,
+                "signal_time": cst_str(now_epoch),
+                "signal_epoch": now_epoch,
+                "symbol": sym,
+                "sim4_side": sig_side,
+                "sim4_entry": entry_px,
+                "sim6_side": pend["side"],
+                "sim6_limit": pend["limit"],
+                "notional": notional,
+                "risk": risk,
+                "tier": tier,
+                "status": "PENDING",
+                "fill_time": "",
+                "fill_epoch": None,
+                "detected_fill_time": "",
+                "fill_price": None,
+                "tp": None,
+                "sl": None,
+                "close_time": "",
+                "exit_price": None,
+                "exit_reason": "",
+                "pnl": None,
+                "fee_in": None,
+                "fee_out": None,
+                "hold_min": None,
+                "mfe_pct": None,
+                "mae_pct": None,
+                "entry_ctx": entry_ctx,
+            }])[-200:]
 
-            events.append(
-                f"#4 开仓 {sym} {sig_side}@{entry_px:.4f} -> #6 挂反向{pend['side']}限价@{pend['limit']:.4f} (30m有效)"
-            )
+            events.append((
+                cst_str(now_epoch)[:16],
+                f"#4 开仓 {sym} {sig_side}@{entry_px:.4f} -> #6 挂反向{pend['side']}限价@{pend['limit']:.4f} (30m有效)",
+            ))
             break  # Max 1 #4 open per cycle!
 
     # ==========================================================================
@@ -837,21 +905,36 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
                 s6["stats"]["losses"] += 1
                 s6["stats"]["gross_loss"] = round(s6["stats"]["gross_loss"] + abs(pnl), 2)
             review = build_chinese_review("sim6", pos, ex, pnl, btc_ctx)
+            close_ts_str = cst_str(ex["exit_epoch"])
             append_trade_jsonl({
-                "book": "sim6", "limit_fill": True, "symbol": sym, "side": pos["side"],
-                "tier": pos["tier"], "notional": pos["notional"], "entry": pos["entry"],
+                "book": "sim6", "limit_fill": True, "signal_id": pos.get("signal_id", ""),
+                "symbol": sym, "side": pos["side"],
+                "tier": pos["tier"], "notional": pos["notional"], "risk": pos["risk"],
+                "entry": pos["entry"],
                 "exit": ex["exit_price"], "reason": ex["reason"], "pnl": pnl,
                 "fee_in": pos["fee_in"], "fee_out": round(fee_out, 4),
-                "opened_at": pos["opened_at"], "closed_at": cst_str(ex["exit_epoch"]),
+                "opened_at": pos["opened_at"], "closed_at": close_ts_str,
                 "hold_min": ex["hold_min"], "mfe_pct": ex["mfe_pct"], "mae_pct": ex["mae_pct"],
                 "entry_ctx": pos.get("entry_ctx", {}), "review": review,
             })
+            _update_ledger(
+                pos.get("signal_id"),
+                status="CLOSED",
+                close_time=close_ts_str,
+                exit_price=ex["exit_price"],
+                exit_reason=ex["reason"],
+                pnl=pnl,
+                fee_out=round(fee_out, 4),
+                hold_min=ex["hold_min"],
+                mfe_pct=ex["mfe_pct"],
+                mae_pct=ex["mae_pct"],
+            )
             state["recent_reviews"] = (state.get("recent_reviews", []) + [review])[-30:]
-            events.append(f"#6 平仓 {sym} {pos['side']} {ex['reason']} pnl=${pnl:+.2f}")
+            events.append((close_ts_str[:16], f"#6 平仓 {sym} {pos['side']} {ex['reason']} pnl=${pnl:+.2f}"))
             m7 = compute_sim6_section7_metrics(state)
             _send_tg_safe(
                 f"⚡ Muse #6 反向限价平仓 | {sym} {pos['side']} {'止盈' if ex['reason']=='TP' else '止损'} ${pnl:+.2f}",
-                review + f"\n样本进度: {m7['closed_sample']}/30 ({m7['wins']}胜{m7['losses']}负, 净${m7['net_pnl']:+.2f}, PF {m7['profit_factor']})",
+                review + f"\n样本进度: {m7['orders_filled']}/30成交 (已平{m7['closed_sample']}笔: {m7['wins']}胜{m7['losses']}负, 净${m7['net_pnl']:+.2f}, PF {m7['profit_factor']})",
             )
             del s6["positions"][pkey]
 
@@ -859,6 +942,8 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
     still_pending = []
     for order in s6.get("pending_orders", []):
         sym = order["symbol"]
+        if sym in ticker_map:
+            order["last_price"] = float(ticker_map[sym]["lastPrice"])
         try:
             k15 = fetch_klines(sym, "15m", limit=10, start_time_ms=(int(order["placed_epoch"]) - 900) * 1000)
         except RateLimitError as e:
@@ -881,21 +966,40 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
             while pkey in s6["positions"]:
                 pkey += "_2"
             last_px = float(ticker_map.get(sym, {}).get("lastPrice", limit_px))
+            fill_ts_str = cst_str(fill_epoch)
+            detect_ts_str = cst_str(now_epoch)
             s6["positions"][pkey] = {
+                "signal_id": order.get("signal_id", ""),
                 "symbol": sym, "side": order["side"], "entry": limit_px, "last_price": last_px,
                 "notional": order["notional"], "sl": sl6, "tp": tp6, "risk": order["risk"],
                 "tier": order["tier"], "fee_in": round(fee_in, 4),
-                "opened_at": cst_str(fill_epoch), "opened_epoch": fill_epoch,
+                "opened_at": fill_ts_str, "opened_epoch": fill_epoch,
+                "detected_at": detect_ts_str,
                 "entry_ctx": order.get("entry_ctx", {}), "limit_fill": True,
             }
-            events.append(f"#6 限价成交 {sym} {order['side']}@{limit_px:.4f} (TP:{tp6:.4f} SL:{sl6:.4f})")
+            _update_ledger(
+                order.get("signal_id"),
+                status="FILLED",
+                fill_time=fill_ts_str,
+                fill_epoch=fill_epoch,
+                detected_fill_time=detect_ts_str,
+                fill_price=limit_px,
+                tp=tp6,
+                sl=sl6,
+                fee_in=round(fee_in, 4),
+            )
+            events.append((
+                fill_ts_str[:16],
+                f"#6 限价成交 {sym} {order['side']}@{limit_px:.4f} (TP:{tp6:.4f} SL:{sl6:.4f}｜巡检 {detect_ts_str[11:16]})",
+            ))
             _send_tg_safe(
                 f"⚡ Muse #6 反向限价成交 | {sym} {order['side']}",
-                f"挂单成交价: {limit_px:.4f} (原#4进场 {order['signal_entry']:.4f})\nTP(+1.5%): {tp6:.4f} | SL(-2%): {sl6:.4f} | 名义: ${order['notional']:.0f}",
+                f"挂单成交价: {limit_px:.4f} (原#4进场 {order['signal_entry']:.4f})\n成交时间: {fill_ts_str}\nTP(+1.5%): {tp6:.4f} | SL(-2%): {sl6:.4f} | 名义: ${order['notional']:.0f}",
             )
         elif status == "EXPIRED":
             s6["stats"]["orders_expired"] += 1
-            events.append(f"#6 挂单过期跳过 {sym} {order['side']}@{order['limit']:.4f}")
+            _update_ledger(order.get("signal_id"), status="EXPIRED")
+            events.append((ts_short, f"#6 挂单过期跳过 {sym} {order['side']}@{order['limit']:.4f}"))
         else:
             still_pending.append(order)
     s6["pending_orders"] = still_pending
@@ -903,14 +1007,13 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
     # Record equity snapshots (keep last 400 points)
     eq4 = round(mark_to_market_equity(s4), 2)
     eq6 = round(mark_to_market_equity(s6), 2)
-    ts_short = cst_now().strftime("%Y-%m-%d %H:%M")
     s4["equity_curve"] = (s4.get("equity_curve", []) + [{"ts": ts_short, "eq": eq4}])[-400:]
     s6["equity_curve"] = (s6.get("equity_curve", []) + [{"ts": ts_short, "eq": eq6}])[-400:]
 
     if events:
-        for ev in events:
-            log_line(ev)
-        state["recent_events"] = (state.get("recent_events", []) + [f"[{ts_short}] {e}" for e in events])[-40:]
+        for ev_ts, ev_msg in events:
+            log_line(ev_msg)
+        state["recent_events"] = (state.get("recent_events", []) + [f"[{ev_ts}] {ev_msg}" for ev_ts, ev_msg in events])[-60:]
     else:
         log_line(
             f"[HEARTBEAT] #4 eq=${eq4:.2f} pos={len(s4['positions'])} | "

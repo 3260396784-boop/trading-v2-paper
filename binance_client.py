@@ -184,9 +184,10 @@ class BinancePublicClient:
                 hi = float(t.get("highPrice", 0.0))
                 lo = float(t.get("lowPrice", 0.0))
                 last_px = float(t.get("lastPrice", 0.0))
+                chg_pct = abs(float(t.get("priceChangePercent", 0.0) or 0.0))
             except (TypeError, ValueError):
                 continue
-            if qvol < min_quote_vol_usd or lo <= 0:
+            if qvol < min_quote_vol_usd or lo <= 0 or chg_pct > 150.0:
                 continue
             rng_pct = (hi - lo) / lo * 100.0
             if rng_pct > max_24h_range_pct:
