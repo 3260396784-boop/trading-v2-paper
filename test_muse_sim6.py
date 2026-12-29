@@ -91,6 +91,31 @@ def test_fee_in_cash_reconciliation():
     assert abs((init_eq - total_fee_in + rec_pnl + upnl) - mtm) < 0.02
 
 
+def test_case_7_no_lookahead_pre_signal_bar_rejected():
+    # 7. Round 2 P0 fix: A 15m bar that OPENED BEFORE placed_epoch must NOT fill a pending order
+    #    even if its high/low touched the limit price; only post-signal 1m bars fill, with fill_epoch >= placed_epoch.
+    placed = 1_700_000_500  # e.g. 08:08:20
+    ord6 = build_sim6_pending_order("LONG", 100.0, "BTCUSDT", 250.0, 5.0, "standard", placed, {})
+    pre_15m = [
+        {"open_time": (placed - 500) * 1000, "close_time": (placed + 399) * 1000, "open": 100.0, "high": 105.0, "low": 99.0, "close": 100.2},
+    ]
+    st1, fe1 = check_limit_fill(ord6, pre_15m, now_epoch=placed + 1805, strict_after_signal=True)
+    assert st1 == "EXPIRED" and fe1 is None, f"Pre-signal 15m bar should NOT fill, got {st1} @ {fe1}"
+
+    post_1m = [
+        # Containing 1m bar (span 59.999s): clamp fill_epoch to placed_epoch (>= placed)
+        {"open_time": (placed - 20) * 1000, "close_time": (placed + 39) * 1000, "open": 100.1, "high": 101.2, "low": 100.0, "close": 101.0},
+    ]
+    st2, fe2 = check_limit_fill(ord6, post_1m, now_epoch=placed + 60, strict_after_signal=True)
+    assert st2 == "FILLED" and fe2 == placed, f"Expected FILLED@{placed}, got {st2}@{fe2}"
+
+    post_1m_later = [
+        {"open_time": (placed + 180) * 1000, "close_time": (placed + 239) * 1000, "open": 100.5, "high": 101.5, "low": 100.3, "close": 101.2},
+    ]
+    st3, fe3 = check_limit_fill(ord6, post_1m_later, now_epoch=placed + 240, strict_after_signal=True)
+    assert st3 == "FILLED" and fe3 == placed + 180 and fe3 >= placed
+
+
 if __name__ == "__main__":
     test_case_1_long_to_short_limit()
     test_case_2_short_to_long_limit()
@@ -98,4 +123,5 @@ if __name__ == "__main__":
     test_case_4_same_bar_dual_touch_sl_wins()
     test_fee_accounting_matches_section_4_3()
     test_fee_in_cash_reconciliation()
-    print("ALL 6 MUSE #6 ACCEPTANCE TESTS PASSED!")
+    test_case_7_no_lookahead_pre_signal_bar_rejected()
+    print("ALL 7 MUSE #6 ACCEPTANCE TESTS PASSED!")

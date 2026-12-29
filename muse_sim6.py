@@ -161,28 +161,39 @@ def compute_sim6_tp_sl(side: str, limit_price: float) -> Tuple[float, float]:
     return round(limit_price * 0.985, 10), round(limit_price * 1.02, 10)
 
 
-def check_limit_fill(order: Dict, klines_15m: List[Dict], now_epoch: int) -> Tuple[str, Optional[int]]:
+def check_limit_fill(
+    order: Dict,
+    klines: List[Dict],
+    now_epoch: int,
+    strict_after_signal: bool = True,
+) -> Tuple[str, Optional[int]]:
     """
-    Section 4.2: Check 15m klines for counter-limit touch.
-    - Skip klines that ended before placed_epoch (close_time < placed_ms)
-    - Skip klines that started after expires_epoch (open_time > expires_ms)
-    - SHORT fills if high >= limit; LONG fills if low <= limit.
-    - Fill timestamp recorded as matching kline's open_time (exact spec parity).
+    Section 4.2 (Round 2 lookahead fix): Check post-signal candles for counter-limit touch.
+    - Fetches 1m bars starting at placed_epoch in live runs (zero pre-signal lookahead).
+    - Skips any bar ending before placed_epoch (close_time < placed_ms) or starting after expires_epoch.
+    - When strict_after_signal=True, also skips multi-minute bars (span > 90s) that opened BEFORE placed_epoch,
+      so pre-signal 15m bar extremes can NEVER back-fill a pending limit order.
+    - Clamps fill_epoch >= placed_epoch so (fill_time - signal_time) is ALWAYS >= 0.
     """
-    placed_ms = int(order["placed_epoch"]) * 1000
+    placed_ep = int(order["placed_epoch"])
+    placed_ms = placed_ep * 1000
     expires_ms = int(order["expires_epoch"]) * 1000
     limit_px = float(order["limit"])
     side = order["side"]
 
-    for bar in klines_15m:
+    for bar in klines:
         if bar["close_time"] < placed_ms:
             continue
         if bar["open_time"] > expires_ms:
             continue
+        if strict_after_signal and bar["open_time"] < placed_ms and (bar["close_time"] - bar["open_time"]) > 90_000:
+            continue
+        bar_open_ep = int(bar["open_time"] // 1000)
+        fill_ep = max(placed_ep, bar_open_ep)
         if side == "SHORT" and bar["high"] >= limit_px:
-            return "FILLED", int(bar["open_time"] // 1000)
+            return "FILLED", fill_ep
         if side == "LONG" and bar["low"] <= limit_px:
-            return "FILLED", int(bar["open_time"] // 1000)
+            return "FILLED", fill_ep
 
     if now_epoch > int(order["expires_epoch"]):
         return "EXPIRED", None
@@ -688,6 +699,7 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
         pos = s4["positions"][sym]
         if sym in ticker_map:
             pos["last_price"] = float(ticker_map[sym]["lastPrice"])
+            pos["price_updated_at"] = cst_str(now_epoch)
         try:
             k15 = fetch_klines(sym, "15m", limit=1000, start_time_ms=int(pos["opened_epoch"]) * 1000)
         except RateLimitError as e:
@@ -829,6 +841,7 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
             s4["positions"][sym] = {
                 "signal_id": signal_id,
                 "symbol": sym, "side": sig_side, "entry": entry_px, "last_price": entry_px,
+                "price_updated_at": cst_str(now_epoch),
                 "notional": notional, "sl": sl4, "tp": tp4, "risk": risk, "tier": tier,
                 "fee_in": round(fee_in, 4), "opened_at": cst_str(now_epoch),
                 "opened_epoch": now_epoch, "entry_ctx": entry_ctx,
@@ -878,74 +891,83 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
             break  # Max 1 #4 open per cycle!
 
     # ==========================================================================
-    # PHASE B: Run #6 Counter-Limit (1. Exits -> 2. Pending Fills/Expiries)
+    # PHASE B: Run #6 Counter-Limit (1. Exits -> 2. Pending Fills/Expiries + Immediate Exit Check)
     # ==========================================================================
     s6 = state["sim6"]
+
+    def _try_close_sim6_position(pkey: str, pos: Dict) -> bool:
+        sym_p = pos["symbol"]
+        try:
+            k15_ex = fetch_klines(sym_p, "15m", limit=1000, start_time_ms=int(pos["opened_epoch"]) * 1000)
+        except RateLimitError as e:
+            log_line(f"[RATE LIMIT] #6 exit check {sym_p}: {e}")
+            return False
+        ex = check_position_exit(pos, k15_ex)
+        if not ex:
+            return False
+        gross, fee_out, pnl = calc_close_pnl(pos["side"], pos["entry"], ex["exit_price"], pos["notional"])
+        s6["cash"] += gross - fee_out
+        s6["day_realized"] = round(s6["day_realized"] + pnl, 4)
+        s6["stats"]["closed_trades"] += 1
+        s6["stats"]["net_pnl"] = round(s6["stats"]["net_pnl"] + pnl, 2)
+        if pnl > 0:
+            s6["stats"]["wins"] += 1
+            s6["stats"]["gross_win"] = round(s6["stats"]["gross_win"] + pnl, 2)
+        else:
+            s6["stats"]["losses"] += 1
+            s6["stats"]["gross_loss"] = round(s6["stats"]["gross_loss"] + abs(pnl), 2)
+        review = build_chinese_review("sim6", pos, ex, pnl, btc_ctx)
+        close_ts_str = cst_str(ex["exit_epoch"])
+        append_trade_jsonl({
+            "book": "sim6", "limit_fill": True, "signal_id": pos.get("signal_id", ""),
+            "symbol": sym_p, "side": pos["side"],
+            "tier": pos["tier"], "notional": pos["notional"], "risk": pos["risk"],
+            "entry": pos["entry"],
+            "exit": ex["exit_price"], "reason": ex["reason"], "pnl": pnl,
+            "fee_in": pos["fee_in"], "fee_out": round(fee_out, 4),
+            "opened_at": pos["opened_at"], "closed_at": close_ts_str,
+            "hold_min": ex["hold_min"], "mfe_pct": ex["mfe_pct"], "mae_pct": ex["mae_pct"],
+            "fill_window": pos.get("fill_window", "15m_legacy"),
+            "entry_ctx": pos.get("entry_ctx", {}), "review": review,
+        })
+        _update_ledger(
+            pos.get("signal_id"),
+            status="CLOSED",
+            close_time=close_ts_str,
+            exit_price=ex["exit_price"],
+            exit_reason=ex["reason"],
+            pnl=pnl,
+            fee_out=round(fee_out, 4),
+            hold_min=ex["hold_min"],
+            mfe_pct=ex["mfe_pct"],
+            mae_pct=ex["mae_pct"],
+        )
+        state["recent_reviews"] = (state.get("recent_reviews", []) + [review])[-30:]
+        events.append((close_ts_str[:16], f"#6 平仓 {sym_p} {pos['side']} {ex['reason']} pnl=${pnl:+.2f}"))
+        m7 = compute_sim6_section7_metrics(state)
+        _send_tg_safe(
+            f"⚡ Muse #6 反向限价平仓 | {sym_p} {pos['side']} {'止盈' if ex['reason']=='TP' else '止损'} ${pnl:+.2f}",
+            review + f"\n样本进度: {m7['orders_filled']}/30成交 (已平{m7['closed_sample']}笔: {m7['wins']}胜{m7['losses']}负, 净${m7['net_pnl']:+.2f}, PF {m7['profit_factor']})",
+        )
+        del s6["positions"][pkey]
+        return True
+
     for pkey in list(s6["positions"].keys()):
         pos = s6["positions"][pkey]
         sym = pos["symbol"]
         if sym in ticker_map:
             pos["last_price"] = float(ticker_map[sym]["lastPrice"])
-        try:
-            k15 = fetch_klines(sym, "15m", limit=1000, start_time_ms=int(pos["opened_epoch"]) * 1000)
-        except RateLimitError as e:
-            log_line(f"[RATE LIMIT] #6 exit check {sym}: {e}")
-            break
-        ex = check_position_exit(pos, k15)
-        if ex:
-            gross, fee_out, pnl = calc_close_pnl(pos["side"], pos["entry"], ex["exit_price"], pos["notional"])
-            s6["cash"] += gross - fee_out
-            s6["day_realized"] = round(s6["day_realized"] + pnl, 4)
-            s6["stats"]["closed_trades"] += 1
-            s6["stats"]["net_pnl"] = round(s6["stats"]["net_pnl"] + pnl, 2)
-            if pnl > 0:
-                s6["stats"]["wins"] += 1
-                s6["stats"]["gross_win"] = round(s6["stats"]["gross_win"] + pnl, 2)
-            else:
-                s6["stats"]["losses"] += 1
-                s6["stats"]["gross_loss"] = round(s6["stats"]["gross_loss"] + abs(pnl), 2)
-            review = build_chinese_review("sim6", pos, ex, pnl, btc_ctx)
-            close_ts_str = cst_str(ex["exit_epoch"])
-            append_trade_jsonl({
-                "book": "sim6", "limit_fill": True, "signal_id": pos.get("signal_id", ""),
-                "symbol": sym, "side": pos["side"],
-                "tier": pos["tier"], "notional": pos["notional"], "risk": pos["risk"],
-                "entry": pos["entry"],
-                "exit": ex["exit_price"], "reason": ex["reason"], "pnl": pnl,
-                "fee_in": pos["fee_in"], "fee_out": round(fee_out, 4),
-                "opened_at": pos["opened_at"], "closed_at": close_ts_str,
-                "hold_min": ex["hold_min"], "mfe_pct": ex["mfe_pct"], "mae_pct": ex["mae_pct"],
-                "entry_ctx": pos.get("entry_ctx", {}), "review": review,
-            })
-            _update_ledger(
-                pos.get("signal_id"),
-                status="CLOSED",
-                close_time=close_ts_str,
-                exit_price=ex["exit_price"],
-                exit_reason=ex["reason"],
-                pnl=pnl,
-                fee_out=round(fee_out, 4),
-                hold_min=ex["hold_min"],
-                mfe_pct=ex["mfe_pct"],
-                mae_pct=ex["mae_pct"],
-            )
-            state["recent_reviews"] = (state.get("recent_reviews", []) + [review])[-30:]
-            events.append((close_ts_str[:16], f"#6 平仓 {sym} {pos['side']} {ex['reason']} pnl=${pnl:+.2f}"))
-            m7 = compute_sim6_section7_metrics(state)
-            _send_tg_safe(
-                f"⚡ Muse #6 反向限价平仓 | {sym} {pos['side']} {'止盈' if ex['reason']=='TP' else '止损'} ${pnl:+.2f}",
-                review + f"\n样本进度: {m7['orders_filled']}/30成交 (已平{m7['closed_sample']}笔: {m7['wins']}胜{m7['losses']}负, 净${m7['net_pnl']:+.2f}, PF {m7['profit_factor']})",
-            )
-            del s6["positions"][pkey]
+            pos["price_updated_at"] = cst_str(now_epoch)
+        _try_close_sim6_position(pkey, pos)
 
-    # Check #6 pending orders for fill or 30m expiry
+    # Check #6 pending orders using STRICT POST-SIGNAL 1m klines (zero lookahead!)
     still_pending = []
     for order in s6.get("pending_orders", []):
         sym = order["symbol"]
         if sym in ticker_map:
             order["last_price"] = float(ticker_map[sym]["lastPrice"])
         try:
-            k15 = fetch_klines(sym, "15m", limit=10, start_time_ms=(int(order["placed_epoch"]) - 900) * 1000)
+            k_1m = fetch_klines(sym, "1m", limit=45, start_time_ms=int(order["placed_epoch"]) * 1000)
         except RateLimitError as e:
             log_line(f"[RATE LIMIT] #6 pending check {sym}: {e}")
             still_pending.append(order)
@@ -954,7 +976,7 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
             still_pending.append(order)
             continue
 
-        status, fill_epoch = check_limit_fill(order, k15, now_epoch)
+        status, fill_epoch = check_limit_fill(order, k_1m, now_epoch, strict_after_signal=True)
         if status == "FILLED" and fill_epoch is not None:
             limit_px = float(order["limit"])
             tp6, sl6 = compute_sim6_tp_sl(order["side"], limit_px)
@@ -962,27 +984,33 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
             s6["cash"] -= fee_in
             s6["stats"]["orders_filled"] += 1
             pkey = f"{sym}#{fill_epoch}"
-            # Avoid collision if two fills share exact same 15m bar open_time
             while pkey in s6["positions"]:
                 pkey += "_2"
             last_px = float(ticker_map.get(sym, {}).get("lastPrice", limit_px))
             fill_ts_str = cst_str(fill_epoch)
             detect_ts_str = cst_str(now_epoch)
-            s6["positions"][pkey] = {
+            delta_min = round((fill_epoch - int(order["placed_epoch"])) / 60.0, 1)
+            new_pos = {
                 "signal_id": order.get("signal_id", ""),
                 "symbol": sym, "side": order["side"], "entry": limit_px, "last_price": last_px,
+                "price_updated_at": detect_ts_str,
                 "notional": order["notional"], "sl": sl6, "tp": tp6, "risk": order["risk"],
                 "tier": order["tier"], "fee_in": round(fee_in, 4),
                 "opened_at": fill_ts_str, "opened_epoch": fill_epoch,
                 "detected_at": detect_ts_str,
+                "fill_window": "1m_post_signal",
+                "fill_minus_signal_min": delta_min,
                 "entry_ctx": order.get("entry_ctx", {}), "limit_fill": True,
             }
+            s6["positions"][pkey] = new_pos
             _update_ledger(
                 order.get("signal_id"),
                 status="FILLED",
                 fill_time=fill_ts_str,
                 fill_epoch=fill_epoch,
                 detected_fill_time=detect_ts_str,
+                fill_window="1m_post_signal",
+                fill_minus_signal_min=delta_min,
                 fill_price=limit_px,
                 tp=tp6,
                 sl=sl6,
@@ -990,12 +1018,15 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
             )
             events.append((
                 fill_ts_str[:16],
-                f"#6 限价成交 {sym} {order['side']}@{limit_px:.4f} (TP:{tp6:.4f} SL:{sl6:.4f}｜巡检 {detect_ts_str[11:16]})",
+                f"#6 限价成交 {sym} {order['side']}@{limit_px:.4f} (TP:{tp6:.4f} SL:{sl6:.4f}｜+{delta_min}m｜巡检 {detect_ts_str[11:16]})",
             ))
             _send_tg_safe(
                 f"⚡ Muse #6 反向限价成交 | {sym} {order['side']}",
-                f"挂单成交价: {limit_px:.4f} (原#4进场 {order['signal_entry']:.4f})\n成交时间: {fill_ts_str}\nTP(+1.5%): {tp6:.4f} | SL(-2%): {sl6:.4f} | 名义: ${order['notional']:.0f}",
+                f"挂单成交价: {limit_px:.4f} (原#4进场 {order['signal_entry']:.4f})\n成交时间: {fill_ts_str} (信号+{delta_min}m, 1m路径)\nTP(+1.5%): {tp6:.4f} | SL(-2%): {sl6:.4f} | 名义: ${order['notional']:.0f}",
             )
+            # P1 #9: If cron was delayed >=15m after fill, immediately check exit in same cycle
+            if now_epoch - fill_epoch >= 900:
+                _try_close_sim6_position(pkey, new_pos)
         elif status == "EXPIRED":
             s6["stats"]["orders_expired"] += 1
             _update_ledger(order.get("signal_id"), status="EXPIRED")

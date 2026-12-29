@@ -160,6 +160,12 @@ def fetch_wscn_macro_calendar() -> Tuple[List[Dict], List[Dict]]:
         imp = int(it.get("importance") or 1)
         is_core_kw = any(k.lower() in title.lower() for k in CORE_MACRO_KEYWORDS)
 
+        ctype = (it.get("calendar_type") or "FD").strip().upper()
+        cb_keywords = ("美联储", "FOMC", "鲍威尔", "央行", "利率决议", "会议纪要", "LPR", "欧洲央行", "日本央行")
+        is_central_bank_fe = (ctype == "FE") and any(k.lower() in title.lower() for k in cb_keywords)
+        if ctype != "FD" and not is_central_bank_fe:
+            continue
+
         if imp < 2 and not (cid in ("US", "CN") and is_core_kw):
             continue
 

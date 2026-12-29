@@ -153,6 +153,11 @@ class BinancePublicClient:
         excluded_bases = {
             "DAI", "EUR", "EURI", "AEUR", "GBP", "AUD", "BRL", "TRY", "BIDR",
             "PAXG", "XAUT", "WBTC", "BETH", "WBETH", "STETH", "USTC", "U",
+            # Exclude tokenized US equities/ETFs so Track 1 Crypto doesn't duplicate US Sleeve
+            "NVDA", "AAPL", "MSFT", "TSLA", "META", "AMZN", "GOOGL", "AMD",
+            "PLTR", "COIN", "QQQ", "SPY", "AVGO", "NFLX", "ORCL", "CRM",
+            "UBER", "TSM", "ARM", "MSTR", "HOOD", "MU", "CRWD", "SHOP",
+            "IWM", "INTC", "BABA", "PDD", "JPM",
         }
         selected = list(core_symbols)
         seen = set(selected)
