@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-29 21:29:58 CST",
-  "cycles": 16,
+  "last_updated": "2026-12-29 22:20:06 CST",
+  "cycles": 17,
   "last_digest_day": "2026-12-29",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": -0.65,
-    "price": 48201.1
+    "chg_4h": -0.81,
+    "price": 48207.4
   },
   "pool_size": 40,
   "pool_top10": [
@@ -35,7 +35,7 @@
         "symbol": "ZECUSDT",
         "side": "LONG",
         "entry": 810.03,
-        "last_price": 821.75,
+        "last_price": 823.74,
         "notional": 250.0,
         "sl": 793.8294,
         "tp": 842.4312,
@@ -60,7 +60,7 @@
         "symbol": "KORUUSDT",
         "side": "LONG",
         "entry": 6.261,
-        "last_price": 6.269,
+        "last_price": 6.256,
         "notional": 250.0,
         "sl": 6.13578,
         "tp": 6.51144,
@@ -85,7 +85,7 @@
         "symbol": "UNIUSDT",
         "side": "SHORT",
         "entry": 4.762,
-        "last_price": 4.645,
+        "last_price": 4.616,
         "notional": 250.0,
         "sl": 4.85724,
         "tp": 4.57152,
@@ -110,7 +110,7 @@
         "symbol": "ZHIPUUSDT",
         "side": "SHORT",
         "entry": 50.84,
-        "last_price": 51.4,
+        "last_price": 51.5,
         "notional": 250.0,
         "sl": 51.85680000000001,
         "tp": 48.806400000000004,
@@ -204,6 +204,10 @@
       {
         "ts": "2026-12-29 21:29",
         "eq": 1403.08
+      },
+      {
+        "ts": "2026-12-29 22:20",
+        "eq": 1404.2
       }
     ],
     "stats": {
@@ -292,6 +296,10 @@
       {
         "ts": "2026-12-29 21:29",
         "eq": 1395.62
+      },
+      {
+        "ts": "2026-12-29 22:20",
+        "eq": 1395.62
       }
     ],
     "stats": {
@@ -351,5 +359,5 @@
   ],
   "signal_ledger": [],
   "param_changelog": [],
-  "last_updated_epoch": 1798550998
+  "last_updated_epoch": 1798554006
 }
