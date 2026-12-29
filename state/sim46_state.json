@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-29 08:07:28 CST",
-  "cycles": 5,
+  "last_updated": "2026-12-29 09:54:25 CST",
+  "cycles": 6,
   "last_digest_day": "2026-12-29",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": 0.87,
-    "price": 49011.1
+    "chg_4h": 0.55,
+    "price": 48993.5
   },
   "pool_size": 40,
   "pool_top10": [
@@ -24,18 +24,18 @@
   ],
   "sim4": {
     "initial_equity": 1400.0,
-    "cash": 1394.3125,
+    "cash": 1399.125,
     "day": "2026-12-29",
     "day_start_equity": 1400.0,
-    "day_realized": -5.12,
-    "entries_today": 5,
+    "day_realized": -0.18,
+    "entries_today": 6,
     "halted_day": false,
     "positions": {
       "ZECUSDT": {
         "symbol": "ZECUSDT",
         "side": "LONG",
         "entry": 810.03,
-        "last_price": 817.35,
+        "last_price": 816.91,
         "notional": 250.0,
         "sl": 793.8294,
         "tp": 842.4312,
@@ -60,7 +60,7 @@
         "symbol": "INITUSDT",
         "side": "SHORT",
         "entry": 0.16626,
-        "last_price": 0.16681,
+        "last_price": 0.16532,
         "notional": 250.0,
         "sl": 0.1695852,
         "tp": 0.1596096,
@@ -85,7 +85,7 @@
         "symbol": "BIGTIMEUSDT",
         "side": "LONG",
         "entry": 0.00442,
-        "last_price": 0.004391,
+        "last_price": 0.004406,
         "notional": 250.0,
         "sl": 0.0043316000000000006,
         "tp": 0.004596800000000001,
@@ -106,34 +106,35 @@
           "is_extra": false
         }
       },
-      "BTWUSDT": {
-        "symbol": "BTWUSDT",
+      "CATIUSDT": {
+        "symbol": "CATIUSDT",
         "side": "LONG",
-        "entry": 0.4987,
-        "last_price": 0.4987,
-        "notional": 125.0,
-        "sl": 0.488726,
-        "tp": 0.518648,
-        "risk": 2.5,
-        "tier": "wild",
-        "fee_in": 0.0625,
-        "opened_at": "2026-12-29 08:07:22 CST",
-        "opened_epoch": 1798502842,
+        "entry": 0.04677,
+        "last_price": 0.04677,
+        "notional": 250.0,
+        "sl": 0.045834599999999996,
+        "tp": 0.0486408,
+        "risk": 5.0,
+        "tier": "standard",
+        "fee_in": 0.125,
+        "opened_at": "2026-12-29 09:54:14 CST",
+        "opened_epoch": 1798509254,
         "entry_ctx": {
-          "chg_1h": 9.48,
-          "chg_15m": 1.64,
-          "btc_4h": 0.87,
+          "chg_1h": 1.28,
+          "chg_15m": 0.17,
+          "btc_4h": 0.55,
           "btc_trend": "NONE",
-          "btc_price": 49011.1,
-          "btc_corr": 0.151,
-          "atr_pct": 6.1,
-          "cost_ratio": 4.88,
+          "btc_price": 48993.5,
+          "btc_corr": -0.113,
+          "atr_pct": 5.01,
+          "cost_ratio": 11.13,
           "is_extra": false
         }
       }
     },
     "cooldowns": {
-      "BELUSDT": 1798504190
+      "BELUSDT": 1798504190,
+      "BTWUSDT": 1798512854
     },
     "equity_curve": [
       {
@@ -155,29 +156,60 @@
       {
         "ts": "2026-12-29 08:07",
         "eq": 1394.1
+      },
+      {
+        "ts": "2026-12-29 09:54",
+        "eq": 1401.87
       }
     ],
     "stats": {
       "orders_placed": 0,
       "orders_filled": 0,
       "orders_expired": 0,
-      "closed_trades": 1,
-      "wins": 0,
+      "closed_trades": 2,
+      "wins": 1,
       "losses": 1,
-      "net_pnl": -5.12,
-      "gross_win": 0.0,
+      "net_pnl": -0.18,
+      "gross_win": 4.94,
       "gross_loss": 5.12
     }
   },
   "sim6": {
     "initial_equity": 1400.0,
-    "cash": 1403.5,
+    "cash": 1403.4375,
     "day": "2026-12-29",
     "day_start_equity": 1400.0,
     "day_realized": 3.62,
     "entries_today": 0,
     "halted_day": false,
-    "positions": {},
+    "positions": {
+      "BTWUSDT#1798502400": {
+        "symbol": "BTWUSDT",
+        "side": "SHORT",
+        "entry": 0.503687,
+        "last_price": 0.6013,
+        "notional": 125.0,
+        "sl": 0.51376074,
+        "tp": 0.496131695,
+        "risk": 2.5,
+        "tier": "wild",
+        "fee_in": 0.0625,
+        "opened_at": "2026-12-29 08:00:00 CST",
+        "opened_epoch": 1798502400,
+        "entry_ctx": {
+          "chg_1h": 9.48,
+          "chg_15m": 1.64,
+          "btc_4h": 0.87,
+          "btc_trend": "NONE",
+          "btc_price": 49011.1,
+          "btc_corr": 0.151,
+          "atr_pct": 6.1,
+          "cost_ratio": 4.88,
+          "is_extra": false
+        },
+        "limit_fill": true
+      }
+    },
     "cooldowns": {},
     "equity_curve": [
       {
@@ -199,11 +231,15 @@
       {
         "ts": "2026-12-29 08:07",
         "eq": 1403.5
+      },
+      {
+        "ts": "2026-12-29 09:54",
+        "eq": 1379.21
       }
     ],
     "stats": {
-      "orders_placed": 5,
-      "orders_filled": 1,
+      "orders_placed": 6,
+      "orders_filled": 2,
       "orders_expired": 3,
       "closed_trades": 1,
       "wins": 1,
@@ -214,25 +250,25 @@
     },
     "pending_orders": [
       {
-        "symbol": "BTWUSDT",
+        "symbol": "CATIUSDT",
         "side": "SHORT",
-        "limit": 0.503687,
-        "signal_entry": 0.4987,
-        "notional": 125.0,
-        "risk": 2.5,
-        "tier": "wild",
-        "placed_at": "2026-12-29 08:07:22 CST",
-        "placed_epoch": 1798502842,
-        "expires_epoch": 1798504642,
+        "limit": 0.0472377,
+        "signal_entry": 0.04677,
+        "notional": 250.0,
+        "risk": 5.0,
+        "tier": "standard",
+        "placed_at": "2026-12-29 09:54:14 CST",
+        "placed_epoch": 1798509254,
+        "expires_epoch": 1798511054,
         "entry_ctx": {
-          "chg_1h": 9.48,
-          "chg_15m": 1.64,
-          "btc_4h": 0.87,
+          "chg_1h": 1.28,
+          "chg_15m": 0.17,
+          "btc_4h": 0.55,
           "btc_trend": "NONE",
-          "btc_price": 49011.1,
-          "btc_corr": 0.151,
-          "atr_pct": 6.1,
-          "cost_ratio": 4.88,
+          "btc_price": 48993.5,
+          "btc_corr": -0.113,
+          "atr_pct": 5.01,
+          "cost_ratio": 11.13,
           "is_extra": false
         }
       }
@@ -249,10 +285,14 @@
     "[2026-12-29 07:29] #4 开仓 BIGTIMEUSDT LONG@0.0044 -> #6 挂反向SHORT限价@0.0045 (30m有效)",
     "[2026-12-29 07:29] #6 挂单过期跳过 INITUSDT LONG@0.1646",
     "[2026-12-29 08:07] #4 开仓 BTWUSDT LONG@0.4987 -> #6 挂反向SHORT限价@0.5037 (30m有效)",
-    "[2026-12-29 08:07] #6 挂单过期跳过 BIGTIMEUSDT SHORT@0.0045"
+    "[2026-12-29 08:07] #6 挂单过期跳过 BIGTIMEUSDT SHORT@0.0045",
+    "[2026-12-29 09:54] #4 平仓 BTWUSDT LONG TP pnl=$+4.94",
+    "[2026-12-29 09:54] #4 开仓 CATIUSDT LONG@0.0468 -> #6 挂反向SHORT限价@0.0472 (30m有效)",
+    "[2026-12-29 09:54] #6 限价成交 BTWUSDT SHORT@0.5037 (TP:0.4961 SL:0.5138)"
   ],
   "recent_reviews": [
     "[#6反向限价] 进场：BELUSDT做多 @ 0.0767（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 44 分钟：开仓后第一根 15m 反转（-1.11%），最大有利 +2.31%、最大不利 -0.19%，全程未反向超 1%；BTC 持仓期间 +0.15%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
-    "[#4信号源] 进场：BELUSDT做空 @ 0.0775（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 57 分钟：开仓后第一根 15m 延续（-1.11%），最大有利 +1.19%、最大不利 -2.12%，开仓 27 分钟后首次反向超 1%；BTC 持仓期间 +0.43%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.12）。震荡反向磨破止损。"
+    "[#4信号源] 进场：BELUSDT做空 @ 0.0775（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 57 分钟：开仓后第一根 15m 延续（-1.11%），最大有利 +1.19%、最大不利 -2.12%，开仓 27 分钟后首次反向超 1%；BTC 持仓期间 +0.43%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.12）。震荡反向磨破止损。",
+    "[#4信号源] 进场：BTWUSDT做多 @ 0.4987（妖币档，风险 $2.5），信号 1h +9.48%、15m +1.64%确认；BTC 4h +0.87%趋势无趋势，与 BTC 相关系数 0.15；成本门 ATR 6.10%，比率 4.88。\n持仓 22 分钟：开仓后第一根 15m 延续（+1.43%），最大有利 +7.42%、最大不利 0.00%，全程未反向超 1%；BTC 持仓期间 -0.04%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+4.94）。动量延续顺畅止盈。"
   ]
 }
