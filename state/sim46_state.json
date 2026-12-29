@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-29 13:41:18 CST",
-  "cycles": 8,
+  "last_updated": "2026-12-29 14:55:26 CST",
+  "cycles": 9,
   "last_digest_day": "2026-12-29",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": 0.52,
-    "price": 49234.8
+    "chg_4h": 0.15,
+    "price": 48954.3
   },
   "pool_size": 40,
   "pool_top10": [
@@ -24,18 +24,18 @@
   ],
   "sim4": {
     "initial_equity": 1400.0,
-    "cash": 1398.5,
+    "cash": 1398.4375,
     "day": "2026-12-29",
     "day_start_equity": 1400.0,
     "day_realized": -0.55,
-    "entries_today": 8,
+    "entries_today": 9,
     "halted_day": false,
     "positions": {
       "ZECUSDT": {
         "symbol": "ZECUSDT",
         "side": "LONG",
         "entry": 810.03,
-        "last_price": 827.97,
+        "last_price": 823.12,
         "notional": 250.0,
         "sl": 793.8294,
         "tp": 842.4312,
@@ -60,7 +60,7 @@
         "symbol": "KORUUSDT",
         "side": "LONG",
         "entry": 6.261,
-        "last_price": 6.36,
+        "last_price": 6.367,
         "notional": 250.0,
         "sl": 6.13578,
         "tp": 6.51144,
@@ -85,7 +85,7 @@
         "symbol": "UNIUSDT",
         "side": "SHORT",
         "entry": 4.762,
-        "last_price": 4.762,
+        "last_price": 4.701,
         "notional": 250.0,
         "sl": 4.85724,
         "tp": 4.57152,
@@ -104,6 +104,31 @@
           "atr_pct": 1.73,
           "cost_ratio": 3.84,
           "is_extra": false
+        }
+      },
+      "MINIMAXUSDT": {
+        "symbol": "MINIMAXUSDT",
+        "side": "SHORT",
+        "entry": 28.81,
+        "last_price": 28.81,
+        "notional": 125.0,
+        "sl": 29.3862,
+        "tp": 27.6576,
+        "risk": 2.5,
+        "tier": "wild",
+        "fee_in": 0.0625,
+        "opened_at": "2026-12-29 14:55:22 CST",
+        "opened_epoch": 1798527322,
+        "entry_ctx": {
+          "chg_1h": -1.79,
+          "chg_15m": -1.17,
+          "btc_4h": 0.15,
+          "btc_trend": "NONE",
+          "btc_price": 48954.3,
+          "btc_corr": null,
+          "atr_pct": 1.83,
+          "cost_ratio": 1.47,
+          "is_extra": true
         }
       }
     },
@@ -146,6 +171,10 @@
       {
         "ts": "2026-12-29 13:41",
         "eq": 1407.99
+      },
+      {
+        "ts": "2026-12-29 14:55",
+        "eq": 1409.91
       }
     ],
     "stats": {
@@ -162,13 +191,40 @@
   },
   "sim6": {
     "initial_equity": 1400.0,
-    "cash": 1400.875,
+    "cash": 1400.75,
     "day": "2026-12-29",
     "day_start_equity": 1400.0,
     "day_realized": 1.06,
     "entries_today": 0,
     "halted_day": false,
-    "positions": {},
+    "positions": {
+      "UNIUSDT#1798524000": {
+        "symbol": "UNIUSDT",
+        "side": "LONG",
+        "entry": 4.71438,
+        "last_price": 4.701,
+        "notional": 250.0,
+        "sl": 4.6200924,
+        "tp": 4.7850957,
+        "risk": 5.0,
+        "tier": "standard",
+        "fee_in": 0.125,
+        "opened_at": "2026-12-29 14:00:00 CST",
+        "opened_epoch": 1798524000,
+        "entry_ctx": {
+          "chg_1h": -1.8,
+          "chg_15m": -0.31,
+          "btc_4h": 0.52,
+          "btc_trend": "NONE",
+          "btc_price": 49234.8,
+          "btc_corr": 0.535,
+          "atr_pct": 1.73,
+          "cost_ratio": 3.84,
+          "is_extra": false
+        },
+        "limit_fill": true
+      }
+    },
     "cooldowns": {},
     "equity_curve": [
       {
@@ -202,11 +258,15 @@
       {
         "ts": "2026-12-29 13:41",
         "eq": 1400.88
+      },
+      {
+        "ts": "2026-12-29 14:55",
+        "eq": 1400.04
       }
     ],
     "stats": {
-      "orders_placed": 8,
-      "orders_filled": 2,
+      "orders_placed": 9,
+      "orders_filled": 3,
       "orders_expired": 5,
       "closed_trades": 2,
       "wins": 1,
@@ -217,26 +277,26 @@
     },
     "pending_orders": [
       {
-        "symbol": "UNIUSDT",
+        "symbol": "MINIMAXUSDT",
         "side": "LONG",
-        "limit": 4.71438,
-        "signal_entry": 4.762,
-        "notional": 250.0,
-        "risk": 5.0,
-        "tier": "standard",
-        "placed_at": "2026-12-29 13:41:14 CST",
-        "placed_epoch": 1798522874,
-        "expires_epoch": 1798524674,
+        "limit": 28.5219,
+        "signal_entry": 28.81,
+        "notional": 125.0,
+        "risk": 2.5,
+        "tier": "wild",
+        "placed_at": "2026-12-29 14:55:22 CST",
+        "placed_epoch": 1798527322,
+        "expires_epoch": 1798529122,
         "entry_ctx": {
-          "chg_1h": -1.8,
-          "chg_15m": -0.31,
-          "btc_4h": 0.52,
+          "chg_1h": -1.79,
+          "chg_15m": -1.17,
+          "btc_4h": 0.15,
           "btc_trend": "NONE",
-          "btc_price": 49234.8,
-          "btc_corr": 0.535,
-          "atr_pct": 1.73,
-          "cost_ratio": 3.84,
-          "is_extra": false
+          "btc_price": 48954.3,
+          "btc_corr": null,
+          "atr_pct": 1.83,
+          "cost_ratio": 1.47,
+          "is_extra": true
         }
       }
     ]
@@ -263,7 +323,9 @@
     "[2026-12-29 13:41] #4 平仓 BIGTIMEUSDT LONG SL pnl=$-5.12",
     "[2026-12-29 13:41] #4 平仓 CATIUSDT LONG SL pnl=$-5.13",
     "[2026-12-29 13:41] #4 开仓 UNIUSDT SHORT@4.7620 -> #6 挂反向LONG限价@4.7144 (30m有效)",
-    "[2026-12-29 13:41] #6 挂单过期跳过 KORUUSDT SHORT@6.3236"
+    "[2026-12-29 13:41] #6 挂单过期跳过 KORUUSDT SHORT@6.3236",
+    "[2026-12-29 14:55] #4 开仓 MINIMAXUSDT SHORT@28.8100 -> #6 挂反向LONG限价@28.5219 (30m有效)",
+    "[2026-12-29 14:55] #6 限价成交 UNIUSDT LONG@4.7144 (TP:4.7851 SL:4.6201)"
   ],
   "recent_reviews": [
     "[#6反向限价] 进场：BELUSDT做多 @ 0.0767（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 44 分钟：开仓后第一根 15m 反转（-1.11%），最大有利 +2.31%、最大不利 -0.19%，全程未反向超 1%；BTC 持仓期间 +0.15%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
