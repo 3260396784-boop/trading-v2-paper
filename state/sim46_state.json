@@ -1,41 +1,41 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-29 23:59:59 CST",
-  "cycles": 19,
+  "last_updated": "2026-12-30 00:45:48 CST",
+  "cycles": 20,
   "last_digest_day": "2026-12-29",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": 0.12,
-    "price": 48262.8
+    "chg_4h": -0.02,
+    "price": 48183.6
   },
   "pool_size": 40,
   "pool_top10": [
     "BTCUSDT",
     "ETHUSDT",
-    "XAUUSDT",
     "ZECUSDT",
+    "XAUUSDT",
     "SOLUSDT",
     "XAGUSDT",
-    "XRPUSDT",
     "KORUUSDT",
+    "XRPUSDT",
     "HYPEUSDT",
-    "DOGEUSDT"
+    "NEARUSDT"
   ],
   "sim4": {
     "initial_equity": 1400.0,
-    "cash": 1395.125,
-    "day": "2026-12-29",
-    "day_start_equity": 1400.0,
-    "day_realized": -3.49,
-    "entries_today": 12,
+    "cash": 1404.875,
+    "day": "2026-12-30",
+    "day_start_equity": 1404.6615,
+    "day_realized": 9.88,
+    "entries_today": 1,
     "halted_day": false,
     "positions": {
       "UNIUSDT": {
         "symbol": "UNIUSDT",
         "side": "SHORT",
         "entry": 4.762,
-        "last_price": 4.615,
+        "last_price": 4.603,
         "notional": 250.0,
         "sl": 4.85724,
         "tp": 4.57152,
@@ -54,14 +54,15 @@
           "atr_pct": 1.73,
           "cost_ratio": 3.84,
           "is_extra": false
-        }
+        },
+        "price_updated_at": "2026-12-30 00:45:43 CST"
       },
       "INITUSDT": {
         "signal_id": "INITUSDT_1798557270",
         "symbol": "INITUSDT",
         "side": "SHORT",
         "entry": 0.17316,
-        "last_price": 0.1719,
+        "last_price": 0.17104,
         "notional": 250.0,
         "sl": 0.1766232,
         "tp": 0.1662336,
@@ -80,31 +81,33 @@
           "atr_pct": 4.7,
           "cost_ratio": 10.45,
           "is_extra": false
-        }
+        },
+        "price_updated_at": "2026-12-30 00:45:43 CST"
       },
-      "RIVERUSDT": {
-        "signal_id": "RIVERUSDT_1798559993",
-        "symbol": "RIVERUSDT",
+      "ZECUSDT": {
+        "signal_id": "ZECUSDT_1798562743",
+        "symbol": "ZECUSDT",
         "side": "LONG",
-        "entry": 1.5708,
-        "last_price": 1.5708,
+        "entry": 874.69,
+        "last_price": 874.69,
+        "price_updated_at": "2026-12-30 00:45:43 CST",
         "notional": 250.0,
-        "sl": 1.5393839999999999,
-        "tp": 1.633632,
+        "sl": 857.1962000000001,
+        "tp": 909.6776000000001,
         "risk": 5.0,
         "tier": "standard",
         "fee_in": 0.125,
-        "opened_at": "2026-12-29 23:59:53 CST",
-        "opened_epoch": 1798559993,
+        "opened_at": "2026-12-30 00:45:43 CST",
+        "opened_epoch": 1798562743,
         "entry_ctx": {
-          "chg_1h": 1.21,
-          "chg_15m": 3.74,
-          "btc_4h": 0.12,
+          "chg_1h": 1.23,
+          "chg_15m": 0.46,
+          "btc_4h": -0.02,
           "btc_trend": "NONE",
-          "btc_price": 48262.8,
-          "btc_corr": 0.106,
-          "atr_pct": 3.56,
-          "cost_ratio": 7.92,
+          "btc_price": 48183.6,
+          "btc_corr": 0.707,
+          "atr_pct": 1.43,
+          "cost_ratio": 3.17,
           "is_extra": false
         }
       }
@@ -118,7 +121,8 @@
       "MINIMAXUSDT": 1798534838,
       "ZECUSDT": 1798560870,
       "ZHIPUUSDT": 1798560870,
-      "KORUUSDT": 1798563593
+      "KORUUSDT": 1798563593,
+      "RIVERUSDT": 1798566343
     },
     "equity_curve": [
       {
@@ -196,26 +200,30 @@
       {
         "ts": "2026-12-29 23:59",
         "eq": 1404.66
+      },
+      {
+        "ts": "2026-12-30 00:45",
+        "eq": 1416.28
       }
     ],
     "stats": {
       "orders_placed": 0,
       "orders_filled": 0,
       "orders_expired": 0,
-      "closed_trades": 9,
-      "wins": 3,
+      "closed_trades": 10,
+      "wins": 4,
       "losses": 6,
-      "net_pnl": -3.49,
-      "gross_win": 24.7,
+      "net_pnl": 6.39,
+      "gross_win": 34.58,
       "gross_loss": 28.19
     }
   },
   "sim6": {
     "initial_equity": 1400.0,
-    "cash": 1395.5,
-    "day": "2026-12-29",
-    "day_start_equity": 1400.0,
-    "day_realized": -4.07,
+    "cash": 1390.25,
+    "day": "2026-12-30",
+    "day_start_equity": 1396.1878,
+    "day_realized": -5.12,
     "entries_today": 0,
     "halted_day": false,
     "positions": {
@@ -224,7 +232,7 @@
         "symbol": "INITUSDT",
         "side": "LONG",
         "entry": 0.1714284,
-        "last_price": 0.1719,
+        "last_price": 0.17104,
         "notional": 250.0,
         "sl": 0.167999832,
         "tp": 0.173999826,
@@ -245,7 +253,8 @@
           "cost_ratio": 10.45,
           "is_extra": false
         },
-        "limit_fill": true
+        "limit_fill": true,
+        "price_updated_at": "2026-12-30 00:45:43 CST"
       }
     },
     "cooldowns": {},
@@ -325,44 +334,48 @@
       {
         "ts": "2026-12-29 23:59",
         "eq": 1396.19
+      },
+      {
+        "ts": "2026-12-30 00:45",
+        "eq": 1389.68
       }
     ],
     "stats": {
-      "orders_placed": 12,
-      "orders_filled": 4,
+      "orders_placed": 13,
+      "orders_filled": 5,
       "orders_expired": 7,
-      "closed_trades": 3,
+      "closed_trades": 4,
       "wins": 1,
-      "losses": 2,
-      "net_pnl": -4.07,
+      "losses": 3,
+      "net_pnl": -9.19,
       "gross_win": 3.62,
-      "gross_loss": 7.69
+      "gross_loss": 12.81
     },
     "pending_orders": [
       {
-        "symbol": "RIVERUSDT",
+        "symbol": "ZECUSDT",
         "side": "SHORT",
-        "limit": 1.586508,
-        "signal_entry": 1.5708,
+        "limit": 883.4369,
+        "signal_entry": 874.69,
         "notional": 250.0,
         "risk": 5.0,
         "tier": "standard",
-        "placed_at": "2026-12-29 23:59:53 CST",
-        "placed_epoch": 1798559993,
-        "expires_epoch": 1798561793,
+        "placed_at": "2026-12-30 00:45:43 CST",
+        "placed_epoch": 1798562743,
+        "expires_epoch": 1798564543,
         "entry_ctx": {
-          "chg_1h": 1.21,
-          "chg_15m": 3.74,
-          "btc_4h": 0.12,
+          "chg_1h": 1.23,
+          "chg_15m": 0.46,
+          "btc_4h": -0.02,
           "btc_trend": "NONE",
-          "btc_price": 48262.8,
-          "btc_corr": 0.106,
-          "atr_pct": 3.56,
-          "cost_ratio": 7.92,
+          "btc_price": 48183.6,
+          "btc_corr": 0.707,
+          "atr_pct": 1.43,
+          "cost_ratio": 3.17,
           "is_extra": false
         },
-        "signal_id": "RIVERUSDT_1798559993",
-        "last_price": 1.5708
+        "signal_id": "ZECUSDT_1798562743",
+        "last_price": 874.69
       }
     ]
   },
@@ -401,7 +414,11 @@
     "[2026-12-29 23:14] #4 开仓 INITUSDT SHORT@0.1732 -> #6 挂反向LONG限价@0.1714 (30m有效)",
     "[2026-12-29 23:00] #6 限价成交 INITUSDT LONG@0.1714 (TP:0.1740 SL:0.1680｜巡检 23:14)",
     "[2026-12-29 23:29] #4 平仓 KORUUSDT LONG SL pnl=$-5.13",
-    "[2026-12-29 23:59] #4 开仓 RIVERUSDT LONG@1.5708 -> #6 挂反向SHORT限价@1.5865 (30m有效)"
+    "[2026-12-29 23:59] #4 开仓 RIVERUSDT LONG@1.5708 -> #6 挂反向SHORT限价@1.5865 (30m有效)",
+    "[2026-12-30 00:29] #4 平仓 RIVERUSDT LONG TP pnl=$+9.88",
+    "[2026-12-30 00:45] #4 开仓 ZECUSDT LONG@874.6900 -> #6 挂反向SHORT限价@883.4369 (30m有效)",
+    "[2026-12-30 00:03] #6 限价成交 RIVERUSDT SHORT@1.5865 (TP:1.5627 SL:1.6182｜+3.1m｜巡检 00:45)",
+    "[2026-12-30 00:29] #6 平仓 RIVERUSDT SHORT SL pnl=$-5.12"
   ],
   "recent_reviews": [
     "[#6反向限价] 进场：BELUSDT做多 @ 0.0767（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 44 分钟：开仓后第一根 15m 反转（-1.11%），最大有利 +2.31%、最大不利 -0.19%，全程未反向超 1%；BTC 持仓期间 +0.15%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
@@ -415,7 +432,9 @@
     "[#6反向限价] 进场：UNIUSDT做多 @ 4.7144（标准档，风险 $5.0），信号 1h -1.80%、15m -0.31%确认；BTC 4h +0.52%趋势无趋势，与 BTC 相关系数 0.54；成本门 ATR 1.73%，比率 3.84。\n持仓 299 分钟：开仓后第一根 15m 延续（+0.00%），最大有利 +0.31%、最大不利 -2.11%，开仓 60 分钟后首次反向超 1%；BTC 持仓期间 -1.93%，出场时趋势下降。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
     "[#4信号源] 进场：ZECUSDT做多 @ 810.0300（标准档，风险 $5.0），信号 1h +1.85%、15m +0.28%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 0.71；成本门 ATR 1.43%，比率 3.17。\n持仓 1050 分钟：开仓后第一根 15m 延续（+0.05%），最大有利 +5.48%、最大不利 -1.49%，开仓 45 分钟后首次反向超 1%；BTC 持仓期间 -0.92%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+9.88）。动量延续顺畅止盈。",
     "[#4信号源] 进场：ZHIPUUSDT做空 @ 50.8400（标准档，风险 $5.0），信号 1h -1.51%、15m -0.70%确认；BTC 4h -1.31%趋势下降，与 BTC 相关系数 未知；成本门 ATR 1.99%，比率 4.43。\n持仓 434 分钟：开仓后第一根 15m 反转（+0.24%），最大有利 +0.00%、最大不利 -2.03%，开仓 299 分钟后首次反向超 1%；BTC 持仓期间 -0.57%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
-    "[#4信号源] 进场：KORUUSDT做多 @ 6.2610（标准档，风险 $5.0），信号 1h +1.30%、15m +0.14%确认；BTC 4h +0.38%趋势无趋势，与 BTC 相关系数 未知；成本门 ATR 1.98%，比率 4.39。\n持仓 698 分钟：开仓后第一根 15m 反转（-0.45%），最大有利 +2.83%、最大不利 -2.36%，开仓 23 分钟后首次反向超 1%；BTC 持仓期间 -1.78%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。"
+    "[#4信号源] 进场：KORUUSDT做多 @ 6.2610（标准档，风险 $5.0），信号 1h +1.30%、15m +0.14%确认；BTC 4h +0.38%趋势无趋势，与 BTC 相关系数 未知；成本门 ATR 1.98%，比率 4.39。\n持仓 698 分钟：开仓后第一根 15m 反转（-0.45%），最大有利 +2.83%、最大不利 -2.36%，开仓 23 分钟后首次反向超 1%；BTC 持仓期间 -1.78%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
+    "[#4信号源] 进场：RIVERUSDT做多 @ 1.5708（标准档，风险 $5.0），信号 1h +1.21%、15m +3.74%确认；BTC 4h +0.12%趋势无趋势，与 BTC 相关系数 0.11；成本门 ATR 3.56%，比率 7.92。\n持仓 30 分钟：开仓后第一根 15m 延续（+0.53%），最大有利 +6.78%、最大不利 -0.97%，全程未反向超 1%；BTC 持仓期间 -0.16%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+9.88）。动量延续顺畅止盈。",
+    "[#6反向限价] 进场：RIVERUSDT做空 @ 1.5865（标准档，风险 $5.0），信号 1h +1.21%、15m +3.74%确认；BTC 4h +0.12%趋势无趋势，与 BTC 相关系数 0.11；成本门 ATR 3.56%，比率 7.92。\n持仓 26 分钟：开仓后第一根 15m 反转（+3.76%），最大有利 +0.62%、最大不利 -5.72%，开仓 12 分钟后首次反向超 1%；BTC 持仓期间 -0.16%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.12）。动量延续打穿止损。"
   ],
   "signal_ledger": [
     {
@@ -470,6 +489,48 @@
       "notional": 250.0,
       "risk": 5.0,
       "tier": "standard",
+      "status": "CLOSED",
+      "fill_time": "2026-12-30 00:03:00 CST",
+      "fill_epoch": 1798560180,
+      "detected_fill_time": "2026-12-30 00:45:43 CST",
+      "fill_price": 1.586508,
+      "tp": 1.56271038,
+      "sl": 1.61823816,
+      "close_time": "2026-12-30 00:29:59 CST",
+      "exit_price": 1.61823816,
+      "exit_reason": "SL",
+      "pnl": -5.12,
+      "fee_in": 0.125,
+      "fee_out": 0.125,
+      "hold_min": 26,
+      "mfe_pct": 0.62,
+      "mae_pct": -5.72,
+      "entry_ctx": {
+        "chg_1h": 1.21,
+        "chg_15m": 3.74,
+        "btc_4h": 0.12,
+        "btc_trend": "NONE",
+        "btc_price": 48262.8,
+        "btc_corr": 0.106,
+        "atr_pct": 3.56,
+        "cost_ratio": 7.92,
+        "is_extra": false
+      },
+      "fill_window": "1m_post_signal",
+      "fill_minus_signal_min": 3.1
+    },
+    {
+      "signal_id": "ZECUSDT_1798562743",
+      "signal_time": "2026-12-30 00:45:43 CST",
+      "signal_epoch": 1798562743,
+      "symbol": "ZECUSDT",
+      "sim4_side": "LONG",
+      "sim4_entry": 874.69,
+      "sim6_side": "SHORT",
+      "sim6_limit": 883.4369,
+      "notional": 250.0,
+      "risk": 5.0,
+      "tier": "standard",
       "status": "PENDING",
       "fill_time": "",
       "fill_epoch": null,
@@ -487,18 +548,18 @@
       "mfe_pct": null,
       "mae_pct": null,
       "entry_ctx": {
-        "chg_1h": 1.21,
-        "chg_15m": 3.74,
-        "btc_4h": 0.12,
+        "chg_1h": 1.23,
+        "chg_15m": 0.46,
+        "btc_4h": -0.02,
         "btc_trend": "NONE",
-        "btc_price": 48262.8,
-        "btc_corr": 0.106,
-        "atr_pct": 3.56,
-        "cost_ratio": 7.92,
+        "btc_price": 48183.6,
+        "btc_corr": 0.707,
+        "atr_pct": 1.43,
+        "cost_ratio": 3.17,
         "is_extra": false
       }
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798559999
+  "last_updated_epoch": 1798562748
 }
