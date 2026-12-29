@@ -1,8 +1,30 @@
 {
-  "updated_at": "2026-12-30 03:25:16 CST",
-  "updated_epoch": 1798572316,
+  "updated_at": "2026-12-30 03:49:47 CST",
+  "updated_epoch": 1798573787,
   "earnings_updated_epoch": 1798572316,
   "lives": [
+    {
+      "id": 3222805,
+      "ts": 1798572657,
+      "time_cst": "12-30 03:30",
+      "date_cst": "2026-12-30",
+      "title": "",
+      "text": "WTI 2月原油期货收跌0.96美元，跌幅1.20%，报78.93美元/桶。\n\nNYMEX 1月天然气期货收报3.08美元/百万英热单位。\n\nNYMEX 1月汽油期货收报2.4194美元/加仑，NYMEX 1月取暖油期货收报3.0788美元/加仑。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3222805"
+    },
+    {
+      "id": 3222803,
+      "ts": 1798572374,
+      "time_cst": "12-30 03:26",
+      "date_cst": "2026-12-30",
+      "title": "",
+      "text": "墨西哥外交部表示，墨西哥正寻求达成对古巴的燃料供应协议。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3222803"
+    },
     {
       "id": 3222802,
       "ts": 1798572126,
@@ -112,6 +134,17 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3222793"
+    },
+    {
+      "id": 3222792,
+      "ts": 1798570879,
+      "time_cst": "12-30 03:01",
+      "date_cst": "2026-12-30",
+      "title": "",
+      "text": "在岸人民币兑美元（CNY）北京时间03:00收报6.6723元，较周一夜盘收盘涨98点。成交量316.20亿美元。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3222792"
     },
     {
       "id": 3222791,
@@ -519,39 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3222742"
-    },
-    {
-      "id": 3222741,
-      "ts": 1798560267,
-      "time_cst": "12-30 00:04",
-      "date_cst": "2026-12-30",
-      "title": "SpaceX正开发Lunarlink以提供地月互联服务",
-      "text": "“在星链（Starlink）用于连接地球上数百万人的技术基础之上，Lunarlink将为地球与月球之间提供通信骨干网络，并实现在月球表面任意地点以及地月空间（cislunar space）的高速互联，”SpaceX在社交平台X的一篇帖子中表示。",
-      "score": 2,
-      "important": true,
-      "uri": "https://wallstreetcn.com/livenews/3222741"
-    },
-    {
-      "id": 3222740,
-      "ts": 1798560086,
-      "time_cst": "12-30 00:01",
-      "date_cst": "2026-12-30",
-      "title": "美国：第三季度对墨西哥管道天然气出口创历史新高",
-      "text": "根据美国能源信息署（EIA）周二发布的一份分析，第三季度美国对墨西哥的管道天然气出口量创下历史新高，达到日均76亿立方英尺（bcf/day）。\n\nEIA指出，2025年墨西哥从美国进口了日均66亿立方英尺的天然气，占其国内需求的71%。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3222740"
-    },
-    {
-      "id": 3222739,
-      "ts": 1798559944,
-      "time_cst": "12-29 23:59",
-      "date_cst": "2026-12-29",
-      "title": "中方强烈谴责美国无端攻击古巴",
-      "text": "12月29日，联合国安理会应中国、俄罗斯的要求，就古巴局势举行紧急会议。中国常驻联合国代表傅聪在会议开始前接受记者采访时表示，中方强烈谴责美国对古巴发起的无端攻击。这严重违反国际法，侵犯古巴主权。中方敦促美国停止任何进一步的军事行动。（央视）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3222739"
     }
   ],
   "macro_events": [
