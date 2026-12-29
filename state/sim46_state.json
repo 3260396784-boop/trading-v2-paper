@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-30 00:45:48 CST",
-  "cycles": 20,
+  "last_updated": "2026-12-30 01:35:15 CST",
+  "cycles": 21,
   "last_digest_day": "2026-12-29",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": -0.02,
-    "price": 48183.6
+    "chg_4h": -0.33,
+    "price": 48213.5
   },
   "pool_size": 40,
   "pool_top10": [
@@ -24,18 +24,18 @@
   ],
   "sim4": {
     "initial_equity": 1400.0,
-    "cash": 1404.875,
+    "cash": 1404.75,
     "day": "2026-12-30",
     "day_start_equity": 1404.6615,
     "day_realized": 9.88,
-    "entries_today": 1,
+    "entries_today": 2,
     "halted_day": false,
     "positions": {
       "UNIUSDT": {
         "symbol": "UNIUSDT",
         "side": "SHORT",
         "entry": 4.762,
-        "last_price": 4.603,
+        "last_price": 4.601,
         "notional": 250.0,
         "sl": 4.85724,
         "tp": 4.57152,
@@ -55,14 +55,14 @@
           "cost_ratio": 3.84,
           "is_extra": false
         },
-        "price_updated_at": "2026-12-30 00:45:43 CST"
+        "price_updated_at": "2026-12-30 01:35:05 CST"
       },
       "INITUSDT": {
         "signal_id": "INITUSDT_1798557270",
         "symbol": "INITUSDT",
         "side": "SHORT",
         "entry": 0.17316,
-        "last_price": 0.17104,
+        "last_price": 0.17102,
         "notional": 250.0,
         "sl": 0.1766232,
         "tp": 0.1662336,
@@ -82,15 +82,15 @@
           "cost_ratio": 10.45,
           "is_extra": false
         },
-        "price_updated_at": "2026-12-30 00:45:43 CST"
+        "price_updated_at": "2026-12-30 01:35:05 CST"
       },
       "ZECUSDT": {
         "signal_id": "ZECUSDT_1798562743",
         "symbol": "ZECUSDT",
         "side": "LONG",
         "entry": 874.69,
-        "last_price": 874.69,
-        "price_updated_at": "2026-12-30 00:45:43 CST",
+        "last_price": 867.65,
+        "price_updated_at": "2026-12-30 01:35:05 CST",
         "notional": 250.0,
         "sl": 857.1962000000001,
         "tp": 909.6776000000001,
@@ -108,6 +108,33 @@
           "btc_corr": 0.707,
           "atr_pct": 1.43,
           "cost_ratio": 3.17,
+          "is_extra": false
+        }
+      },
+      "ALGOUSDT": {
+        "signal_id": "ALGOUSDT_1798565705",
+        "symbol": "ALGOUSDT",
+        "side": "LONG",
+        "entry": 0.1127,
+        "last_price": 0.1127,
+        "price_updated_at": "2026-12-30 01:35:05 CST",
+        "notional": 250.0,
+        "sl": 0.11044599999999999,
+        "tp": 0.11720799999999999,
+        "risk": 5.0,
+        "tier": "standard",
+        "fee_in": 0.125,
+        "opened_at": "2026-12-30 01:35:05 CST",
+        "opened_epoch": 1798565705,
+        "entry_ctx": {
+          "chg_1h": 2.02,
+          "chg_15m": 2.14,
+          "btc_4h": -0.33,
+          "btc_trend": "NONE",
+          "btc_price": 48213.5,
+          "btc_corr": 0.423,
+          "atr_pct": 1.83,
+          "cost_ratio": 4.06,
           "is_extra": false
         }
       }
@@ -204,6 +231,10 @@
       {
         "ts": "2026-12-30 00:45",
         "eq": 1416.28
+      },
+      {
+        "ts": "2026-12-30 01:35",
+        "eq": 1414.28
       }
     ],
     "stats": {
@@ -232,7 +263,7 @@
         "symbol": "INITUSDT",
         "side": "LONG",
         "entry": 0.1714284,
-        "last_price": 0.17104,
+        "last_price": 0.17102,
         "notional": 250.0,
         "sl": 0.167999832,
         "tp": 0.173999826,
@@ -254,7 +285,7 @@
           "is_extra": false
         },
         "limit_fill": true,
-        "price_updated_at": "2026-12-30 00:45:43 CST"
+        "price_updated_at": "2026-12-30 01:35:05 CST"
       }
     },
     "cooldowns": {},
@@ -338,12 +369,16 @@
       {
         "ts": "2026-12-30 00:45",
         "eq": 1389.68
+      },
+      {
+        "ts": "2026-12-30 01:35",
+        "eq": 1389.65
       }
     ],
     "stats": {
-      "orders_placed": 13,
+      "orders_placed": 14,
       "orders_filled": 5,
-      "orders_expired": 7,
+      "orders_expired": 8,
       "closed_trades": 4,
       "wins": 1,
       "losses": 3,
@@ -353,29 +388,29 @@
     },
     "pending_orders": [
       {
-        "symbol": "ZECUSDT",
+        "symbol": "ALGOUSDT",
         "side": "SHORT",
-        "limit": 883.4369,
-        "signal_entry": 874.69,
+        "limit": 0.113827,
+        "signal_entry": 0.1127,
         "notional": 250.0,
         "risk": 5.0,
         "tier": "standard",
-        "placed_at": "2026-12-30 00:45:43 CST",
-        "placed_epoch": 1798562743,
-        "expires_epoch": 1798564543,
+        "placed_at": "2026-12-30 01:35:05 CST",
+        "placed_epoch": 1798565705,
+        "expires_epoch": 1798567505,
         "entry_ctx": {
-          "chg_1h": 1.23,
-          "chg_15m": 0.46,
-          "btc_4h": -0.02,
+          "chg_1h": 2.02,
+          "chg_15m": 2.14,
+          "btc_4h": -0.33,
           "btc_trend": "NONE",
-          "btc_price": 48183.6,
-          "btc_corr": 0.707,
-          "atr_pct": 1.43,
-          "cost_ratio": 3.17,
+          "btc_price": 48213.5,
+          "btc_corr": 0.423,
+          "atr_pct": 1.83,
+          "cost_ratio": 4.06,
           "is_extra": false
         },
-        "signal_id": "ZECUSDT_1798562743",
-        "last_price": 874.69
+        "signal_id": "ALGOUSDT_1798565705",
+        "last_price": 0.1127
       }
     ]
   },
@@ -418,7 +453,9 @@
     "[2026-12-30 00:29] #4 平仓 RIVERUSDT LONG TP pnl=$+9.88",
     "[2026-12-30 00:45] #4 开仓 ZECUSDT LONG@874.6900 -> #6 挂反向SHORT限价@883.4369 (30m有效)",
     "[2026-12-30 00:03] #6 限价成交 RIVERUSDT SHORT@1.5865 (TP:1.5627 SL:1.6182｜+3.1m｜巡检 00:45)",
-    "[2026-12-30 00:29] #6 平仓 RIVERUSDT SHORT SL pnl=$-5.12"
+    "[2026-12-30 00:29] #6 平仓 RIVERUSDT SHORT SL pnl=$-5.12",
+    "[2026-12-30 01:35] #4 开仓 ALGOUSDT LONG@0.1127 -> #6 挂反向SHORT限价@0.1138 (30m有效)",
+    "[2026-12-30 01:35] #6 挂单过期跳过 ZECUSDT SHORT@883.4369"
   ],
   "recent_reviews": [
     "[#6反向限价] 进场：BELUSDT做多 @ 0.0767（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 44 分钟：开仓后第一根 15m 反转（-1.11%），最大有利 +2.31%、最大不利 -0.19%，全程未反向超 1%；BTC 持仓期间 +0.15%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
@@ -531,7 +568,7 @@
       "notional": 250.0,
       "risk": 5.0,
       "tier": "standard",
-      "status": "PENDING",
+      "status": "EXPIRED",
       "fill_time": "",
       "fill_epoch": null,
       "detected_fill_time": "",
@@ -558,8 +595,48 @@
         "cost_ratio": 3.17,
         "is_extra": false
       }
+    },
+    {
+      "signal_id": "ALGOUSDT_1798565705",
+      "signal_time": "2026-12-30 01:35:05 CST",
+      "signal_epoch": 1798565705,
+      "symbol": "ALGOUSDT",
+      "sim4_side": "LONG",
+      "sim4_entry": 0.1127,
+      "sim6_side": "SHORT",
+      "sim6_limit": 0.113827,
+      "notional": 250.0,
+      "risk": 5.0,
+      "tier": "standard",
+      "status": "PENDING",
+      "fill_time": "",
+      "fill_epoch": null,
+      "detected_fill_time": "",
+      "fill_price": null,
+      "tp": null,
+      "sl": null,
+      "close_time": "",
+      "exit_price": null,
+      "exit_reason": "",
+      "pnl": null,
+      "fee_in": null,
+      "fee_out": null,
+      "hold_min": null,
+      "mfe_pct": null,
+      "mae_pct": null,
+      "entry_ctx": {
+        "chg_1h": 2.02,
+        "chg_15m": 2.14,
+        "btc_4h": -0.33,
+        "btc_trend": "NONE",
+        "btc_price": 48213.5,
+        "btc_corr": 0.423,
+        "atr_pct": 1.83,
+        "cost_ratio": 4.06,
+        "is_extra": false
+      }
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798562748
+  "last_updated_epoch": 1798565715
 }
