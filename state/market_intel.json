@@ -1,8 +1,52 @@
 {
-  "updated_at": "2026-12-31 05:39:23 CST",
-  "updated_epoch": 1798666763,
+  "updated_at": "2026-12-31 05:47:29 CST",
+  "updated_epoch": 1798667249,
   "earnings_updated_epoch": 1798664916,
   "lives": [
+    {
+      "id": 3223797,
+      "ts": 1798667203,
+      "time_cst": "12-31 05:46",
+      "date_cst": "2026-12-31",
+      "title": "以色列最高法院院长呼吁依据反恐法打击犹太人定居者暴力袭击",
+      "text": "据以色列方面12月30日消息，当天在两份涉及约旦河西岸犹太人定居者暴力袭击事件的裁决中，以色列最高法院院长阿米特将袭击巴勒斯坦人的以色列犹太人定居者称为“犹太恐怖分子”，并呼吁国家有关部门依据反恐法对其采取行动。（央视）",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223797"
+    },
+    {
+      "id": 3223796,
+      "ts": 1798667016,
+      "time_cst": "12-31 05:43",
+      "date_cst": "2026-12-31",
+      "title": "美国加州遭遇强风暴，超十万用户断电，多趟航班延误",
+      "text": "12月30日，据美国方面消息，新一轮强降雨正袭击美国加利福尼亚州旧金山湾区北部，部分地区可能发生洪灾。据美国停电数据追踪网站统计，截至当地时间30日8时15分左右，加州已有超过10.7万用户断电。此外，美国联邦航空管理局发布的通告显示，受强风影响，旧金山国际机场出港航班平均延误100分钟，部分航班延误超过4小时，相关延误预计将持续至12月31日上午。（央视）",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223796"
+    },
+    {
+      "id": 3223795,
+      "ts": 1798666995,
+      "time_cst": "12-31 05:43",
+      "date_cst": "2026-12-31",
+      "title": "油轮在阿美炼油厂遭袭后，胡塞武装确认袭击沙特四处目标",
+      "text": "也门胡塞武装宣布，已袭击沙特阿拉伯境内四处目标，其中包括两座港口，他们还袭击了艾卜哈机场以及沙特首都利雅得的一座发电站。\n\n数小时前，英国一家海事机构报告称，一艘油轮在沙特阿美位于红海沿岸的炼油厂遭不明弹药击中。隶属英国海军的英国海事贸易行动组织（UKMTO）表示，该油轮于协调世界时周三01:46在沙特阿美吉赞炼油厂遭袭。吉赞位于沙特与也门边境附近。船员安全，尚未发现环境影响。\n\n以沙特为首的联军——正在也门与胡塞武装交战——表示，胡塞武装发射的一枚弹药落在沙特西南部吉赞地区，并称当局正在评估损失。",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3223795"
+    },
+    {
+      "id": 3223794,
+      "ts": 1798666806,
+      "time_cst": "12-31 05:40",
+      "date_cst": "2026-12-31",
+      "title": "",
+      "text": "明晟公司MSCI新兴市场股票指数跌0.2%，发展中国家外汇指数跌0.1%。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223794"
+    },
     {
       "id": 3223791,
       "ts": 1798666318,
@@ -508,50 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3223742"
-    },
-    {
-      "id": 3223741,
-      "ts": 1798654600,
-      "time_cst": "12-31 02:16",
-      "date_cst": "2026-12-31",
-      "title": "马斯克回应：纽约时报撒谎，是我方主动暂停使用Anthropic",
-      "text": "马斯克：我短暂地切断SpaceX和特斯拉对Anthropic（AI大模型）的使用。\n\n与Anthropic的争议迅速得到了解决。\n\n我在数日内就恢复了接触Anthropic产品的权限。\n\n特斯拉上周就与Anthropic签署了使用协议。\n\n我们之间的关系是“非常正面的”。\n\n确切地说，是我中断了与Anthropic的联系，而不是被对方掐断。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223741"
-    },
-    {
-      "id": 3223740,
-      "ts": 1798654567,
-      "time_cst": "12-31 02:16",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "周三（12月30日），美联储隔夜逆回购协议（RRP）使用规模为6亿美元（交易对手1家），上个交易日报7.25亿美元。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223740"
-    },
-    {
-      "id": 3223739,
-      "ts": 1798654467,
-      "time_cst": "12-31 02:14",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "空中客车料将实现2026年交付超过850架飞机的目标。（彭博）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223739"
-    },
-    {
-      "id": 3223738,
-      "ts": 1798654293,
-      "time_cst": "12-31 02:11",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "哥伦比亚De La Espriella下令打击非法矿业活动。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223738"
     }
   ],
   "macro_events": [

@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-31 05:08:36 CST",
-  "cycles": 54,
+  "last_updated": "2026-12-31 05:47:29 CST",
+  "cycles": 55,
   "last_digest_day": "2026-12-30",
   "btc_ctx": {
     "trend": "NONE",
     "chg_4h": -0.83,
-    "price": 48228.9
+    "price": 48951.1
   },
   "pool_size": 40,
   "pool_top10": [
@@ -36,8 +36,8 @@
         "symbol": "ENAUSDT",
         "side": "SHORT",
         "entry": 0.12303,
-        "last_price": 0.12136,
-        "price_updated_at": "2026-12-31 05:08:33 CST",
+        "last_price": 0.12402,
+        "price_updated_at": "2026-12-31 05:47:24 CST",
         "notional": 250.0,
         "sl": 0.1254906,
         "tp": 0.1181088,
@@ -63,8 +63,8 @@
         "symbol": "FRAXUSDT",
         "side": "SHORT",
         "entry": 0.2619,
-        "last_price": 0.2558,
-        "price_updated_at": "2026-12-31 05:08:33 CST",
+        "last_price": 0.258,
+        "price_updated_at": "2026-12-31 05:47:24 CST",
         "notional": 250.0,
         "sl": 0.26713800000000004,
         "tp": 0.25142400000000004,
@@ -90,8 +90,8 @@
         "symbol": "ALGOUSDT",
         "side": "SHORT",
         "entry": 0.11662,
-        "last_price": 0.11708,
-        "price_updated_at": "2026-12-31 05:08:33 CST",
+        "last_price": 0.1154,
+        "price_updated_at": "2026-12-31 05:47:24 CST",
         "notional": 250.0,
         "sl": 0.1189524,
         "tp": 0.11195519999999999,
@@ -117,8 +117,8 @@
         "symbol": "HOMEUSDT",
         "side": "LONG",
         "entry": 0.01392,
-        "last_price": 0.01392,
-        "price_updated_at": "2026-12-31 05:08:33 CST",
+        "last_price": 0.013767,
+        "price_updated_at": "2026-12-31 05:47:24 CST",
         "notional": 250.0,
         "sl": 0.0136416,
         "tp": 0.0144768,
@@ -378,6 +378,10 @@
       {
         "ts": "2026-12-31 05:08",
         "eq": 1369.48
+      },
+      {
+        "ts": "2026-12-31 05:47",
+        "eq": 1362.83
       }
     ],
     "stats": {
@@ -394,51 +398,20 @@
   },
   "sim6": {
     "initial_equity": 1400.0,
-    "cash": 1396.25,
+    "cash": 1399.875,
     "day": "2026-12-31",
     "day_start_equity": 1393.0,
-    "day_realized": 3.63,
+    "day_realized": 7.25,
     "entries_today": 0,
     "halted_day": false,
     "positions": {
-      "ENAUSDT#1798654320": {
-        "signal_id": "ENAUSDT_1798653121",
-        "symbol": "ENAUSDT",
-        "side": "LONG",
-        "entry": 0.1217997,
-        "last_price": 0.12136,
-        "price_updated_at": "2026-12-31 05:08:33 CST",
-        "notional": 250.0,
-        "sl": 0.119363706,
-        "tp": 0.1236266955,
-        "risk": 5.0,
-        "tier": "standard",
-        "fee_in": 0.125,
-        "opened_at": "2026-12-31 02:12:00 CST",
-        "opened_epoch": 1798654320,
-        "detected_at": "2026-12-31 02:34:04 CST",
-        "fill_window": "1m_post_signal",
-        "fill_minus_signal_min": 20.0,
-        "entry_ctx": {
-          "chg_1h": -1.76,
-          "chg_15m": -0.6,
-          "btc_4h": 0.01,
-          "btc_trend": "NONE",
-          "btc_price": 48397.5,
-          "btc_corr": 0.709,
-          "atr_pct": 1.66,
-          "cost_ratio": 3.68,
-          "is_extra": false
-        },
-        "limit_fill": true
-      },
       "FRAXUSDT#1798660800": {
         "signal_id": "FRAXUSDT_1798659114",
         "symbol": "FRAXUSDT",
         "side": "LONG",
         "entry": 0.259281,
-        "last_price": 0.2558,
-        "price_updated_at": "2026-12-31 05:08:33 CST",
+        "last_price": 0.258,
+        "price_updated_at": "2026-12-31 05:47:24 CST",
         "notional": 250.0,
         "sl": 0.25409538,
         "tp": 0.263170215,
@@ -681,50 +654,26 @@
       {
         "ts": "2026-12-31 05:08",
         "eq": 1391.99
+      },
+      {
+        "ts": "2026-12-31 05:47",
+        "eq": 1398.64
       }
     ],
     "stats": {
       "orders_placed": 39,
       "orders_filled": 17,
-      "orders_expired": 21,
-      "closed_trades": 15,
-      "wins": 8,
+      "orders_expired": 22,
+      "closed_trades": 16,
+      "wins": 9,
       "losses": 7,
-      "net_pnl": -1.76,
-      "gross_win": 28.99,
+      "net_pnl": 1.86,
+      "gross_win": 32.61,
       "gross_loss": 30.75
     },
-    "pending_orders": [
-      {
-        "symbol": "HOMEUSDT",
-        "side": "SHORT",
-        "limit": 0.0140592,
-        "signal_entry": 0.01392,
-        "notional": 250.0,
-        "risk": 5.0,
-        "tier": "standard",
-        "placed_at": "2026-12-31 05:08:33 CST",
-        "placed_epoch": 1798664913,
-        "expires_epoch": 1798666713,
-        "entry_ctx": {
-          "chg_1h": 2.3,
-          "chg_15m": 0.78,
-          "btc_4h": -0.83,
-          "btc_trend": "NONE",
-          "btc_price": 48228.9,
-          "btc_corr": -0.134,
-          "atr_pct": 6.24,
-          "cost_ratio": 13.86,
-          "is_extra": false
-        },
-        "signal_id": "HOMEUSDT_1798664913",
-        "last_price": 0.01392
-      }
-    ]
+    "pending_orders": []
   },
   "recent_events": [
-    "[2026-12-30 11:14] #4 平仓 STRKUSDT LONG SL pnl=$-5.12",
-    "[2026-12-30 11:33] #4 开仓 MINIMAXUSDT SHORT@25.5200 -> #6 挂反向LONG限价@25.2648 (30m有效)",
     "[2026-12-30 11:33] #6 挂单过期跳过 STRKUSDT SHORT@0.0644",
     "[2026-12-30 12:29] #4 平仓 MINIMAXUSDT SHORT TP pnl=$+4.94",
     "[2026-12-30 11:37] #6 限价成交 MINIMAXUSDT LONG@25.2648 (TP:25.6438 SL:24.7595｜+3.2m｜巡检 12:36)",
@@ -782,10 +731,11 @@
     "[2026-12-31 04:25] #4 开仓 ALGOUSDT SHORT@0.1166 -> #6 挂反向LONG限价@0.1155 (30m有效)",
     "[2026-12-31 04:00] #6 限价成交 FRAXUSDT LONG@0.2593 (TP:0.2632 SL:0.2541｜+28.1m｜巡检 04:25)",
     "[2026-12-31 05:08] #4 开仓 HOMEUSDT LONG@0.0139 -> #6 挂反向SHORT限价@0.0141 (30m有效)",
-    "[2026-12-31 05:08] #6 挂单过期跳过 ALGOUSDT LONG@0.1155"
+    "[2026-12-31 05:08] #6 挂单过期跳过 ALGOUSDT LONG@0.1155",
+    "[2026-12-31 05:44] #6 平仓 ENAUSDT LONG TP pnl=$+3.62",
+    "[2026-12-31 05:47] #6 挂单过期跳过 HOMEUSDT SHORT@0.0141"
   ],
   "recent_reviews": [
-    "[#4信号源] 进场：INITUSDT做空 @ 0.1732（标准档，风险 $5.0），信号 1h -1.45%、15m -0.03%确认；BTC 4h +0.12%趋势无趋势，与 BTC 相关系数 -0.01；成本门 ATR 4.70%，比率 10.45。\n持仓 255 分钟：开仓后第一根 15m 延续（-1.30%），最大有利 +4.24%、最大不利 -1.87%，开仓 150 分钟后首次反向超 1%；BTC 持仓期间 -0.64%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+9.87）。动量延续顺畅止盈。",
     "[#4信号源] 进场：ZECUSDT做空 @ 844.3600（标准档，风险 $5.0），信号 1h -1.28%、15m -0.03%确认；BTC 4h -0.89%趋势无趋势，与 BTC 相关系数 0.65；成本门 ATR 2.18%，比率 4.84。\n持仓 62 分钟：开仓后第一根 15m 延续（-0.15%），最大有利 +0.12%、最大不利 -2.14%，开仓 32 分钟后首次反向超 1%；BTC 持仓期间 +0.23%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
     "[#4信号源] 进场：STRKUSDT做空 @ 0.0578（标准档，风险 $5.0），信号 1h -2.08%、15m -0.15%确认；BTC 4h -0.89%趋势无趋势，与 BTC 相关系数 0.14；成本门 ATR 3.53%，比率 7.84。\n持仓 141 分钟：开仓后第一根 15m 反转（+0.60%），最大有利 +1.04%、最大不利 -2.09%，开仓 6 分钟后首次反向超 1%；BTC 持仓期间 +0.47%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
     "[#6反向限价] 进场：RIVERUSDT做空 @ 1.6484（标准档，风险 $5.0），信号 1h +3.24%、15m +0.65%确认；BTC 4h -0.52%趋势无趋势，与 BTC 相关系数 0.02；成本门 ATR 4.70%，比率 10.45。\n持仓 95 分钟：开仓后第一根 15m 反转（+1.13%），最大有利 +2.02%、最大不利 -1.58%，开仓 6 分钟后首次反向超 1%；BTC 持仓期间 +0.10%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
@@ -814,7 +764,8 @@
     "[#6反向限价] 进场：TAOUSDT做多 @ 151.3611（标准档，风险 $5.0），信号 1h -1.38%、15m -0.48%确认；BTC 4h +0.01%趋势无趋势，与 BTC 相关系数 0.28；成本门 ATR 4.19%，比率 9.31。\n持仓 17 分钟：开仓后第一根 15m 延续（+0.76%），最大有利 +1.72%、最大不利 0.00%，全程未反向超 1%；BTC 持仓期间 -0.60%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.63）。动量衰减反转吃满止盈。",
     "[#4信号源] 进场：ETHUSDT做多 @ 1580.0000（标准档，风险 $5.0），信号 1h +2.05%、15m +0.20%确认；BTC 4h +1.04%趋势上升，与 BTC 相关系数 0.93；成本门 ATR 0.80%，比率 3.18。\n持仓 703 分钟：开仓后第一根 15m 反转（-0.04%），最大有利 +1.16%、最大不利 -2.01%，开仓 538 分钟后首次反向超 1%；BTC 持仓期间 -0.77%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
     "[#4信号源] 进场：RIVERUSDT做多 @ 1.6158（标准档，风险 $5.0），信号 1h +2.10%、15m +0.11%确认；BTC 4h -0.81%趋势无趋势，与 BTC 相关系数 0.23；成本门 ATR 4.07%，比率 9.04。\n持仓 25 分钟：开仓后第一根 15m 反转（-0.86%），最大有利 +0.00%、最大不利 -2.37%，开仓 10 分钟后首次反向超 1%；BTC 持仓期间 -0.32%，出场时趋势下降。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
-    "[#4信号源] 进场：ZECUSDT做空 @ 939.7500（标准档，风险 $5.0），信号 1h -1.38%、15m -0.80%确认；BTC 4h +0.42%趋势无趋势，与 BTC 相关系数 0.77；成本门 ATR 2.56%，比率 5.69。\n持仓 220 分钟：开仓后第一根 15m 反转（+0.50%），最大有利 +0.85%、最大不利 -2.97%，开仓 25 分钟后首次反向超 1%；BTC 持仓期间 -0.74%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。"
+    "[#4信号源] 进场：ZECUSDT做空 @ 939.7500（标准档，风险 $5.0），信号 1h -1.38%、15m -0.80%确认；BTC 4h +0.42%趋势无趋势，与 BTC 相关系数 0.77；成本门 ATR 2.56%，比率 5.69。\n持仓 220 分钟：开仓后第一根 15m 反转（+0.50%），最大有利 +0.85%、最大不利 -2.97%，开仓 25 分钟后首次反向超 1%；BTC 持仓期间 -0.74%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
+    "[#6反向限价] 进场：ENAUSDT做多 @ 0.1218（标准档，风险 $5.0），信号 1h -1.76%、15m -0.60%确认；BTC 4h +0.01%趋势无趋势，与 BTC 相关系数 0.71；成本门 ATR 1.66%，比率 3.68。\n持仓 212 分钟：开仓后第一根 15m 延续（+0.44%），最大有利 +2.02%、最大不利 -1.12%，开仓 78 分钟后首次反向超 1%；BTC 持仓期间 +1.14%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。"
   ],
   "signal_ledger": [
     {
@@ -1811,22 +1762,22 @@
       "notional": 250.0,
       "risk": 5.0,
       "tier": "standard",
-      "status": "FILLED",
+      "status": "CLOSED",
       "fill_time": "2026-12-31 02:12:00 CST",
       "fill_epoch": 1798654320,
       "detected_fill_time": "2026-12-31 02:34:04 CST",
       "fill_price": 0.1217997,
       "tp": 0.1236266955,
       "sl": 0.119363706,
-      "close_time": "",
-      "exit_price": null,
-      "exit_reason": "",
-      "pnl": null,
+      "close_time": "2026-12-31 05:44:59 CST",
+      "exit_price": 0.1236266955,
+      "exit_reason": "TP",
+      "pnl": 3.62,
       "fee_in": 0.125,
-      "fee_out": null,
-      "hold_min": null,
-      "mfe_pct": null,
-      "mae_pct": null,
+      "fee_out": 0.125,
+      "hold_min": 212,
+      "mfe_pct": 2.02,
+      "mae_pct": -1.12,
       "entry_ctx": {
         "chg_1h": -1.76,
         "chg_15m": -0.6,
@@ -1975,7 +1926,7 @@
       "notional": 250.0,
       "risk": 5.0,
       "tier": "standard",
-      "status": "PENDING",
+      "status": "EXPIRED",
       "fill_time": "",
       "fill_epoch": null,
       "detected_fill_time": "",
@@ -2005,5 +1956,5 @@
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798664916
+  "last_updated_epoch": 1798667249
 }
