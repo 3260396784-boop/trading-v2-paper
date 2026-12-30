@@ -1,8 +1,41 @@
 {
-  "updated_at": "2026-12-30 13:34:27 CST",
-  "updated_epoch": 1798608867,
+  "updated_at": "2026-12-30 13:51:58 CST",
+  "updated_epoch": 1798609918,
   "earnings_updated_epoch": 1798606498,
   "lives": [
+    {
+      "id": 3223043,
+      "ts": 1798609868,
+      "time_cst": "12-30 13:51",
+      "date_cst": "2026-12-30",
+      "title": "",
+      "text": "A股红利股午后持续活跃，中国外运涨超5%，交通银行、青岛港、瀚蓝环境、长沙银行、成都银行、华新建材跟涨，均创历史新高，锦江航运、浦发银行、沪农商行、盐田港等刷新阶段高点。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223043"
+    },
+    {
+      "id": 3223038,
+      "ts": 1798609265,
+      "time_cst": "12-30 13:41",
+      "date_cst": "2026-12-30",
+      "title": "",
+      "text": "智谱午后跌幅扩大至10%，MINIMAX跌超17%。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223038"
+    },
+    {
+      "id": 3223036,
+      "ts": 1798609113,
+      "time_cst": "12-30 13:38",
+      "date_cst": "2026-12-30",
+      "title": "",
+      "text": "宁德时代涨幅扩大至4%，A+H股总市值重回1万亿上方。",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3223036"
+    },
     {
       "id": 3223035,
       "ts": 1798608806,
@@ -519,39 +552,6 @@
       "score": 2,
       "important": true,
       "uri": "https://wallstreetcn.com/livenews/3222953"
-    },
-    {
-      "id": 3222952,
-      "ts": 1798598331,
-      "time_cst": "12-30 10:38",
-      "date_cst": "2026-12-30",
-      "title": "",
-      "text": "印尼盾兑美元跌至纪录新低。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3222952"
-    },
-    {
-      "id": 3222951,
-      "ts": 1798598299,
-      "time_cst": "12-30 10:38",
-      "date_cst": "2026-12-30",
-      "title": "美国ITC正式对半导体器件及其下游计算产品和组件II启动337调查",
-      "text": "据中国贸易救济信息网，2026年12月29日，美国国际贸易委员会（ITC）投票决定对特定半导体器件及其下游计算产品和组件II（Certain Semiconductor Devices, Computing Products Containingthe Same, and Components Thereof II）启动337调查（调查编码：337-TA-1535）。开曼群岛GlobalFoundriesInc. c/o Maples Corporate Services Limited of Cayman Islands、荷兰GlobalFoundries (Netherlands) Coöperatief U.A. of Amsterdam, The Netherlands、美国GlobalFoundries U.S. Inc. of Malta, NewYork为列名被告。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3222951"
-    },
-    {
-      "id": 3222949,
-      "ts": 1798598161,
-      "time_cst": "12-30 10:36",
-      "date_cst": "2026-12-30",
-      "title": "",
-      "text": "港股迅策盘中一度跌超40%，领跌恒生科技指数成分股。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3222949"
     }
   ],
   "macro_events": [
