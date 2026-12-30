@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-30 07:58:01 CST",
-  "cycles": 30,
-  "last_digest_day": "2026-12-29",
+  "last_updated": "2026-12-30 08:42:45 CST",
+  "cycles": 31,
+  "last_digest_day": "2026-12-30",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": 0.38,
-    "price": 48048.0
+    "chg_4h": 0.47,
+    "price": 48158.5
   },
   "pool_size": 40,
   "pool_top10": [
@@ -18,9 +18,9 @@
     "HYPEUSDT",
     "SOLUSDT",
     "XAGUSDT",
-    "HOMEUSDT",
     "XRPUSDT",
-    "KORUUSDT"
+    "KORUUSDT",
+    "NEARUSDT"
   ],
   "sim4": {
     "initial_equity": 1400.0,
@@ -36,8 +36,8 @@
         "symbol": "ALGOUSDT",
         "side": "LONG",
         "entry": 0.1127,
-        "last_price": 0.1134,
-        "price_updated_at": "2026-12-30 07:57:50 CST",
+        "last_price": 0.11191,
+        "price_updated_at": "2026-12-30 08:42:42 CST",
         "notional": 250.0,
         "sl": 0.11044599999999999,
         "tp": 0.11720799999999999,
@@ -63,8 +63,8 @@
         "symbol": "RIVERUSDT",
         "side": "LONG",
         "entry": 1.6321,
-        "last_price": 1.6404,
-        "price_updated_at": "2026-12-30 07:57:50 CST",
+        "last_price": 1.675,
+        "price_updated_at": "2026-12-30 08:42:42 CST",
         "notional": 250.0,
         "sl": 1.599458,
         "tp": 1.6973840000000002,
@@ -90,8 +90,8 @@
         "symbol": "INITUSDT",
         "side": "LONG",
         "entry": 0.16908,
-        "last_price": 0.1679,
-        "price_updated_at": "2026-12-30 07:57:50 CST",
+        "last_price": 0.16824,
+        "price_updated_at": "2026-12-30 08:42:42 CST",
         "notional": 250.0,
         "sl": 0.1656984,
         "tp": 0.1758432,
@@ -117,8 +117,8 @@
         "symbol": "POWERUSDT",
         "side": "LONG",
         "entry": 0.1296,
-        "last_price": 0.1296,
-        "price_updated_at": "2026-12-30 07:57:50 CST",
+        "last_price": 0.12919,
+        "price_updated_at": "2026-12-30 08:42:42 CST",
         "notional": 250.0,
         "sl": 0.12700799999999998,
         "tp": 0.134784,
@@ -274,6 +274,10 @@
       {
         "ts": "2026-12-30 07:57",
         "eq": 1404.33
+      },
+      {
+        "ts": "2026-12-30 08:42",
+        "eq": 1406.04
       }
     ],
     "stats": {
@@ -418,12 +422,16 @@
       {
         "ts": "2026-12-30 07:57",
         "eq": 1395.62
+      },
+      {
+        "ts": "2026-12-30 08:42",
+        "eq": 1395.62
       }
     ],
     "stats": {
       "orders_placed": 20,
       "orders_filled": 8,
-      "orders_expired": 11,
+      "orders_expired": 12,
       "closed_trades": 8,
       "wins": 4,
       "losses": 4,
@@ -431,36 +439,9 @@
       "gross_win": 14.49,
       "gross_loss": 17.94
     },
-    "pending_orders": [
-      {
-        "symbol": "POWERUSDT",
-        "side": "SHORT",
-        "limit": 0.130896,
-        "signal_entry": 0.1296,
-        "notional": 250.0,
-        "risk": 5.0,
-        "tier": "standard",
-        "placed_at": "2026-12-30 07:57:50 CST",
-        "placed_epoch": 1798588670,
-        "expires_epoch": 1798590470,
-        "entry_ctx": {
-          "chg_1h": 5.37,
-          "chg_15m": 0.12,
-          "btc_4h": 0.38,
-          "btc_trend": "NONE",
-          "btc_price": 48048.0,
-          "btc_corr": 0.078,
-          "atr_pct": 3.56,
-          "cost_ratio": 7.9,
-          "is_extra": false
-        },
-        "signal_id": "POWERUSDT_1798588670",
-        "last_price": 0.1296
-      }
-    ]
+    "pending_orders": []
   },
   "recent_events": [
-    "[2026-12-29 06:02] #6 限价成交 BELUSDT LONG@0.0767 (TP:0.0779 SL:0.0752)",
     "[2026-12-29 06:48] #4 开仓 INITUSDT SHORT@0.1663 -> #6 挂反向LONG限价@0.1646 (30m有效)",
     "[2026-12-29 06:48] #6 平仓 BELUSDT LONG TP pnl=$+3.62",
     "[2026-12-29 07:29] #4 平仓 BELUSDT SHORT SL pnl=$-5.12",
@@ -519,7 +500,8 @@
     "[2026-12-30 06:42] #6 挂单过期跳过 INITUSDT SHORT@0.1708",
     "[2026-12-30 07:14] #4 平仓 STRKUSDT SHORT SL pnl=$-5.13",
     "[2026-12-30 07:57] #4 开仓 POWERUSDT LONG@0.1296 -> #6 挂反向SHORT限价@0.1309 (30m有效)",
-    "[2026-12-30 07:29] #6 平仓 RIVERUSDT SHORT TP pnl=$+3.62"
+    "[2026-12-30 07:29] #6 平仓 RIVERUSDT SHORT TP pnl=$+3.62",
+    "[2026-12-30 08:42] #6 挂单过期跳过 POWERUSDT SHORT@0.1309"
   ],
   "recent_reviews": [
     "[#6反向限价] 进场：BELUSDT做多 @ 0.0767（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 44 分钟：开仓后第一根 15m 反转（-1.11%），最大有利 +2.31%、最大不利 -0.19%，全程未反向超 1%；BTC 持仓期间 +0.15%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
@@ -928,7 +910,7 @@
       "notional": 250.0,
       "risk": 5.0,
       "tier": "standard",
-      "status": "PENDING",
+      "status": "EXPIRED",
       "fill_time": "",
       "fill_epoch": null,
       "detected_fill_time": "",
@@ -958,5 +940,5 @@
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798588681
+  "last_updated_epoch": 1798591365
 }
