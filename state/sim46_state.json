@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-30 11:33:56 CST",
-  "cycles": 34,
+  "last_updated": "2026-12-30 12:36:40 CST",
+  "cycles": 35,
   "last_digest_day": "2026-12-30",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": 0.17,
-    "price": 48115.5
+    "chg_4h": -0.37,
+    "price": 47941.9
   },
   "pool_size": 40,
   "pool_top10": [
@@ -24,10 +24,10 @@
   ],
   "sim4": {
     "initial_equity": 1400.0,
-    "cash": 1387.6875,
+    "cash": 1392.625,
     "day": "2026-12-30",
     "day_start_equity": 1404.6615,
-    "day_realized": -6.25,
+    "day_realized": -1.31,
     "entries_today": 10,
     "halted_day": false,
     "positions": {
@@ -36,8 +36,8 @@
         "symbol": "ALGOUSDT",
         "side": "LONG",
         "entry": 0.1127,
-        "last_price": 0.11377,
-        "price_updated_at": "2026-12-30 11:33:50 CST",
+        "last_price": 0.11386,
+        "price_updated_at": "2026-12-30 12:36:31 CST",
         "notional": 250.0,
         "sl": 0.11044599999999999,
         "tp": 0.11720799999999999,
@@ -63,8 +63,8 @@
         "symbol": "POWERUSDT",
         "side": "LONG",
         "entry": 0.1296,
-        "last_price": 0.13241,
-        "price_updated_at": "2026-12-30 11:33:50 CST",
+        "last_price": 0.13161,
+        "price_updated_at": "2026-12-30 12:36:31 CST",
         "notional": 250.0,
         "sl": 0.12700799999999998,
         "tp": 0.134784,
@@ -84,33 +84,6 @@
           "cost_ratio": 7.9,
           "is_extra": false
         }
-      },
-      "MINIMAXUSDT": {
-        "signal_id": "MINIMAXUSDT_1798601630",
-        "symbol": "MINIMAXUSDT",
-        "side": "SHORT",
-        "entry": 25.52,
-        "last_price": 25.52,
-        "price_updated_at": "2026-12-30 11:33:50 CST",
-        "notional": 125.0,
-        "sl": 26.0304,
-        "tp": 24.4992,
-        "risk": 2.5,
-        "tier": "wild",
-        "fee_in": 0.0625,
-        "opened_at": "2026-12-30 11:33:50 CST",
-        "opened_epoch": 1798601630,
-        "entry_ctx": {
-          "chg_1h": -2.67,
-          "chg_15m": -2.99,
-          "btc_4h": 0.17,
-          "btc_trend": "NONE",
-          "btc_price": 48115.5,
-          "btc_corr": null,
-          "atr_pct": 2.06,
-          "cost_ratio": 1.65,
-          "is_extra": true
-        }
       }
     },
     "cooldowns": {
@@ -119,7 +92,7 @@
       "INITUSDT": 1798602026,
       "BIGTIMEUSDT": 1798526474,
       "CATIUSDT": 1798526474,
-      "MINIMAXUSDT": 1798534838,
+      "MINIMAXUSDT": 1798608991,
       "ZECUSDT": 1798583365,
       "ZHIPUUSDT": 1798560870,
       "KORUUSDT": 1798563593,
@@ -263,26 +236,30 @@
       {
         "ts": "2026-12-30 11:33",
         "eq": 1395.48
+      },
+      {
+        "ts": "2026-12-30 12:36",
+        "eq": 1399.08
       }
     ],
     "stats": {
       "orders_placed": 0,
       "orders_filled": 0,
       "orders_expired": 0,
-      "closed_trades": 19,
-      "wins": 6,
+      "closed_trades": 20,
+      "wins": 7,
       "losses": 13,
-      "net_pnl": -9.74,
-      "gross_win": 54.33,
+      "net_pnl": -4.8,
+      "gross_win": 59.27,
       "gross_loss": 64.07
     }
   },
   "sim6": {
     "initial_equity": 1400.0,
-    "cash": 1395.625,
+    "cash": 1393.0,
     "day": "2026-12-30",
     "day_start_equity": 1396.1878,
-    "day_realized": 0.62,
+    "day_realized": -1.94,
     "entries_today": 0,
     "halted_day": false,
     "positions": {},
@@ -423,51 +400,26 @@
       {
         "ts": "2026-12-30 11:33",
         "eq": 1395.62
+      },
+      {
+        "ts": "2026-12-30 12:36",
+        "eq": 1393.0
       }
     ],
     "stats": {
       "orders_placed": 22,
-      "orders_filled": 8,
+      "orders_filled": 9,
       "orders_expired": 13,
-      "closed_trades": 8,
+      "closed_trades": 9,
       "wins": 4,
-      "losses": 4,
-      "net_pnl": -3.45,
+      "losses": 5,
+      "net_pnl": -6.01,
       "gross_win": 14.49,
-      "gross_loss": 17.94
+      "gross_loss": 20.5
     },
-    "pending_orders": [
-      {
-        "symbol": "MINIMAXUSDT",
-        "side": "LONG",
-        "limit": 25.2648,
-        "signal_entry": 25.52,
-        "notional": 125.0,
-        "risk": 2.5,
-        "tier": "wild",
-        "placed_at": "2026-12-30 11:33:50 CST",
-        "placed_epoch": 1798601630,
-        "expires_epoch": 1798603430,
-        "entry_ctx": {
-          "chg_1h": -2.67,
-          "chg_15m": -2.99,
-          "btc_4h": 0.17,
-          "btc_trend": "NONE",
-          "btc_price": 48115.5,
-          "btc_corr": null,
-          "atr_pct": 2.06,
-          "cost_ratio": 1.65,
-          "is_extra": true
-        },
-        "signal_id": "MINIMAXUSDT_1798601630",
-        "last_price": 25.52
-      }
-    ]
+    "pending_orders": []
   },
   "recent_events": [
-    "[2026-12-29 08:07] #6 挂单过期跳过 BIGTIMEUSDT SHORT@0.0045",
-    "[2026-12-29 09:54] #4 平仓 BTWUSDT LONG TP pnl=$+4.94",
-    "[2026-12-29 09:54] #4 开仓 CATIUSDT LONG@0.0468 -> #6 挂反向SHORT限价@0.0472 (30m有效)",
     "[2026-12-29 09:54] #6 限价成交 BTWUSDT SHORT@0.5037 (TP:0.4961 SL:0.5138)",
     "[2026-12-29 11:51] #4 平仓 INITUSDT SHORT TP pnl=$+9.88",
     "[2026-12-29 11:51] #4 开仓 KORUUSDT LONG@6.2610 -> #6 挂反向SHORT限价@6.3236 (30m有效)",
@@ -524,7 +476,10 @@
     "[2026-12-30 10:40] #4 开仓 STRKUSDT LONG@0.0637 -> #6 挂反向SHORT限价@0.0644 (30m有效)",
     "[2026-12-30 11:14] #4 平仓 STRKUSDT LONG SL pnl=$-5.12",
     "[2026-12-30 11:33] #4 开仓 MINIMAXUSDT SHORT@25.5200 -> #6 挂反向LONG限价@25.2648 (30m有效)",
-    "[2026-12-30 11:33] #6 挂单过期跳过 STRKUSDT SHORT@0.0644"
+    "[2026-12-30 11:33] #6 挂单过期跳过 STRKUSDT SHORT@0.0644",
+    "[2026-12-30 12:29] #4 平仓 MINIMAXUSDT SHORT TP pnl=$+4.94",
+    "[2026-12-30 11:37] #6 限价成交 MINIMAXUSDT LONG@25.2648 (TP:25.6438 SL:24.7595｜+3.2m｜巡检 12:36)",
+    "[2026-12-30 11:59] #6 平仓 MINIMAXUSDT LONG SL pnl=$-2.56"
   ],
   "recent_reviews": [
     "[#6反向限价] 进场：BELUSDT做多 @ 0.0767（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 44 分钟：开仓后第一根 15m 反转（-1.11%），最大有利 +2.31%、最大不利 -0.19%，全程未反向超 1%；BTC 持仓期间 +0.15%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
@@ -553,7 +508,9 @@
     "[#6反向限价] 进场：RIVERUSDT做空 @ 1.6484（标准档，风险 $5.0），信号 1h +3.24%、15m +0.65%确认；BTC 4h -0.52%趋势无趋势，与 BTC 相关系数 0.02；成本门 ATR 4.70%，比率 10.45。\n持仓 95 分钟：开仓后第一根 15m 反转（+1.13%），最大有利 +2.02%、最大不利 -1.58%，开仓 6 分钟后首次反向超 1%；BTC 持仓期间 +0.10%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
     "[#4信号源] 进场：RIVERUSDT做多 @ 1.6321（标准档，风险 $5.0），信号 1h +3.24%、15m +0.65%确认；BTC 4h -0.52%趋势无趋势，与 BTC 相关系数 0.02；成本门 ATR 4.70%，比率 10.45。\n持仓 300 分钟：开仓后第一根 15m 延续（+0.21%），最大有利 +3.68%、最大不利 -2.57%，开仓 105 分钟后首次反向超 1%；BTC 持仓期间 +0.10%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
     "[#4信号源] 进场：INITUSDT做多 @ 0.1691（标准档，风险 $5.0），信号 1h +2.02%、15m +0.25%确认；BTC 4h +0.16%趋势无趋势，与 BTC 相关系数 -0.07；成本门 ATR 3.72%，比率 8.26。\n持仓 262 分钟：开仓后第一根 15m 反转（-0.47%），最大有利 +0.54%、最大不利 -2.95%，开仓 22 分钟后首次反向超 1%；BTC 持仓期间 -0.08%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.13）。震荡反向磨破止损。",
-    "[#4信号源] 进场：STRKUSDT做多 @ 0.0637（标准档，风险 $5.0），信号 1h +1.30%、15m +1.21%确认；BTC 4h +0.10%趋势无趋势，与 BTC 相关系数 0.00；成本门 ATR 3.90%，比率 8.67。\n持仓 34 分钟：开仓后第一根 15m 反转（-0.88%），最大有利 +0.06%、最大不利 -2.18%，开仓 4 分钟后首次反向超 1%；BTC 持仓期间 +0.14%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.12）。震荡反向磨破止损。"
+    "[#4信号源] 进场：STRKUSDT做多 @ 0.0637（标准档，风险 $5.0），信号 1h +1.30%、15m +1.21%确认；BTC 4h +0.10%趋势无趋势，与 BTC 相关系数 0.00；成本门 ATR 3.90%，比率 8.67。\n持仓 34 分钟：开仓后第一根 15m 反转（-0.88%），最大有利 +0.06%、最大不利 -2.18%，开仓 4 分钟后首次反向超 1%；BTC 持仓期间 +0.14%，出场时趋势无趋势。\n结论：止损（记账 pnl $-5.12）。震荡反向磨破止损。",
+    "[#4信号源] 进场：MINIMAXUSDT做空 @ 25.5200（妖币档，风险 $2.5），信号 1h -2.67%、15m -2.99%确认；BTC 4h +0.17%趋势无趋势，与 BTC 相关系数 未知；成本门 ATR 2.06%，比率 1.65。\n持仓 56 分钟：开仓后第一根 15m 延续（-2.10%），最大有利 +4.19%、最大不利 0.00%，全程未反向超 1%；BTC 持仓期间 -0.36%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+4.94）。动量延续顺畅止盈。",
+    "[#6反向限价] 进场：MINIMAXUSDT做多 @ 25.2648（妖币档，风险 $2.5），信号 1h -2.67%、15m -2.99%确认；BTC 4h +0.17%趋势无趋势，与 BTC 相关系数 未知；成本门 ATR 2.06%，比率 1.65。\n持仓 22 分钟：开仓后第一根 15m 反转（-2.10%），最大有利 +0.00%、最大不利 -2.99%，开仓 8 分钟后首次反向超 1%；BTC 持仓期间 -0.36%，出场时趋势无趋势。\n结论：止损（记账 pnl $-2.56）。动量延续打穿止损。"
   ],
   "signal_ledger": [
     {
@@ -1016,22 +973,22 @@
       "notional": 125.0,
       "risk": 2.5,
       "tier": "wild",
-      "status": "PENDING",
-      "fill_time": "",
-      "fill_epoch": null,
-      "detected_fill_time": "",
-      "fill_price": null,
-      "tp": null,
-      "sl": null,
-      "close_time": "",
-      "exit_price": null,
-      "exit_reason": "",
-      "pnl": null,
-      "fee_in": null,
-      "fee_out": null,
-      "hold_min": null,
-      "mfe_pct": null,
-      "mae_pct": null,
+      "status": "CLOSED",
+      "fill_time": "2026-12-30 11:37:00 CST",
+      "fill_epoch": 1798601820,
+      "detected_fill_time": "2026-12-30 12:36:31 CST",
+      "fill_price": 25.2648,
+      "tp": 25.643772,
+      "sl": 24.759504,
+      "close_time": "2026-12-30 11:59:59 CST",
+      "exit_price": 24.759504,
+      "exit_reason": "SL",
+      "pnl": -2.56,
+      "fee_in": 0.0625,
+      "fee_out": 0.0625,
+      "hold_min": 22,
+      "mfe_pct": 0.0,
+      "mae_pct": -2.99,
       "entry_ctx": {
         "chg_1h": -2.67,
         "chg_15m": -2.99,
@@ -1042,9 +999,11 @@
         "atr_pct": 2.06,
         "cost_ratio": 1.65,
         "is_extra": true
-      }
+      },
+      "fill_window": "1m_post_signal",
+      "fill_minus_signal_min": 3.2
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798601636
+  "last_updated_epoch": 1798605400
 }
