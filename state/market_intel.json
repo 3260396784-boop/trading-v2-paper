@@ -1,8 +1,30 @@
 {
-  "updated_at": "2026-12-31 01:42:46 CST",
-  "updated_epoch": 1798652566,
+  "updated_at": "2026-12-31 01:52:08 CST",
+  "updated_epoch": 1798653128,
   "earnings_updated_epoch": 1798652566,
   "lives": [
+    {
+      "id": 3223728,
+      "ts": 1798653059,
+      "time_cst": "12-31 01:50",
+      "date_cst": "2026-12-31",
+      "title": "",
+      "text": "LME期铜收涨86美元，报12005美元/吨。\n\nLME期铝收跌44美元，报2506美元/吨。\n\nLME期锌收跌24美元，报3599美元/吨。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223728"
+    },
+    {
+      "id": 3223727,
+      "ts": 1798652745,
+      "time_cst": "12-31 01:45",
+      "date_cst": "2026-12-31",
+      "title": "",
+      "text": "美国国务卿鲁比奥今天与加拿大外交部长通话。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223727"
+    },
     {
       "id": 3223726,
       "ts": 1798652340,
@@ -530,28 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3223673"
-    },
-    {
-      "id": 3223672,
-      "ts": 1798641010,
-      "time_cst": "12-30 22:30",
-      "date_cst": "2026-12-30",
-      "title": "2027年人社部门将落细落实就业优先政策",
-      "text": "2027年，人社部门将落细落实就业优先政策，积极构建“大就业”工作格局，建立就业影响评估机制，持续实施稳岗扩容提质行动，加力支持高校毕业生等重点群体就业，推动就业公共服务提质增效，加强对人工智能就业影响的监测评估和有效应对，千方百计促进高质量充分就业。（新华社）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223672"
-    },
-    {
-      "id": 3223671,
-      "ts": 1798640546,
-      "time_cst": "12-30 22:22",
-      "date_cst": "2026-12-30",
-      "title": "报道：索罗斯重组家族办公室，计划成立“量子”信托",
-      "text": "据英国金融时报援引致员工的信函及知情人士消息报道，乔治·索罗斯计划成立一项信托来管理索罗斯基金管理公司（Soros Fund Management），该机构将归入其旗下的非营利组织开放社会基金会（Open Society Foundations）旗下。\n\n计划将这家家族办公室更名为“量子基金管理公司”（Quantum Fund Management），相关变更预计将于3月实施。\n\n索罗斯计划继续担任新成立的量子基金管理公司的董事长。\n\n该基金将直接向开放社会基金会董事会汇报。\n\n家族办公室的领导层将保持不变。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223671"
     }
   ],
   "macro_events": [
