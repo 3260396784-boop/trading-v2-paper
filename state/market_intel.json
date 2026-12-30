@@ -1,8 +1,19 @@
 {
-  "updated_at": "2026-12-30 12:36:40 CST",
-  "updated_epoch": 1798605400,
-  "earnings_updated_epoch": 1798595212,
+  "updated_at": "2026-12-30 12:54:58 CST",
+  "updated_epoch": 1798606498,
+  "earnings_updated_epoch": 1798606498,
   "lives": [
+    {
+      "id": 3223020,
+      "ts": 1798606362,
+      "time_cst": "12-30 12:52",
+      "date_cst": "2026-12-30",
+      "title": "",
+      "text": "美元兑日元直线下挫，日内跌约0.4%，现报162.095。",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3223020"
+    },
     {
       "id": 3223018,
       "ts": 1798605279,
@@ -541,17 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3222934"
-    },
-    {
-      "id": 3222933,
-      "ts": 1798597220,
-      "time_cst": "12-30 10:20",
-      "date_cst": "2026-12-30",
-      "title": "",
-      "text": "国台办：大陆在台湾岛以东海域专项执法是正义之举。（新华社）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3222933"
     }
   ],
   "macro_events": [
