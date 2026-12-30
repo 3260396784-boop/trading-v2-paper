@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-30 13:34:27 CST",
-  "cycles": 36,
+  "last_updated": "2026-12-30 14:31:45 CST",
+  "cycles": 37,
   "last_digest_day": "2026-12-30",
   "btc_ctx": {
-    "trend": "NONE",
-    "chg_4h": -0.54,
-    "price": 48584.9
+    "trend": "UP",
+    "chg_4h": 1.04,
+    "price": 48772.8
   },
   "pool_size": 40,
   "pool_top10": [
@@ -24,11 +24,11 @@
   ],
   "sim4": {
     "initial_equity": 1400.0,
-    "cash": 1387.375,
+    "cash": 1387.25,
     "day": "2026-12-30",
     "day_start_equity": 1404.6615,
     "day_realized": -6.44,
-    "entries_today": 11,
+    "entries_today": 12,
     "halted_day": false,
     "positions": {
       "ALGOUSDT": {
@@ -36,8 +36,8 @@
         "symbol": "ALGOUSDT",
         "side": "LONG",
         "entry": 0.1127,
-        "last_price": 0.11342,
-        "price_updated_at": "2026-12-30 13:34:23 CST",
+        "last_price": 0.11525,
+        "price_updated_at": "2026-12-30 14:31:42 CST",
         "notional": 250.0,
         "sl": 0.11044599999999999,
         "tp": 0.11720799999999999,
@@ -63,8 +63,8 @@
         "symbol": "STRKUSDT",
         "side": "SHORT",
         "entry": 0.06455,
-        "last_price": 0.06455,
-        "price_updated_at": "2026-12-30 13:34:23 CST",
+        "last_price": 0.06348,
+        "price_updated_at": "2026-12-30 14:31:42 CST",
         "notional": 250.0,
         "sl": 0.065841,
         "tp": 0.061967999999999995,
@@ -82,6 +82,33 @@
           "btc_corr": 0.041,
           "atr_pct": 3.51,
           "cost_ratio": 7.79,
+          "is_extra": false
+        }
+      },
+      "ETHUSDT": {
+        "signal_id": "ETHUSDT_1798612302",
+        "symbol": "ETHUSDT",
+        "side": "LONG",
+        "entry": 1580.0,
+        "last_price": 1580.0,
+        "price_updated_at": "2026-12-30 14:31:42 CST",
+        "notional": 250.0,
+        "sl": 1548.3999999999999,
+        "tp": 1643.2,
+        "risk": 5.0,
+        "tier": "standard",
+        "fee_in": 0.125,
+        "opened_at": "2026-12-30 14:31:42 CST",
+        "opened_epoch": 1798612302,
+        "entry_ctx": {
+          "chg_1h": 2.05,
+          "chg_15m": 0.2,
+          "btc_4h": 1.04,
+          "btc_trend": "UP",
+          "btc_price": 48772.8,
+          "btc_corr": 0.931,
+          "atr_pct": 0.8,
+          "cost_ratio": 3.18,
           "is_extra": false
         }
       }
@@ -245,6 +272,10 @@
       {
         "ts": "2026-12-30 13:34",
         "eq": 1388.97
+      },
+      {
+        "ts": "2026-12-30 14:31",
+        "eq": 1397.05
       }
     ],
     "stats": {
@@ -261,13 +292,45 @@
   },
   "sim6": {
     "initial_equity": 1400.0,
-    "cash": 1393.0,
+    "cash": 1392.875,
     "day": "2026-12-30",
     "day_start_equity": 1396.1878,
     "day_realized": -1.94,
     "entries_today": 0,
     "halted_day": false,
-    "positions": {},
+    "positions": {
+      "STRKUSDT#1798610400": {
+        "signal_id": "STRKUSDT_1798608863",
+        "symbol": "STRKUSDT",
+        "side": "LONG",
+        "entry": 0.0639045,
+        "last_price": 0.06348,
+        "price_updated_at": "2026-12-30 14:31:42 CST",
+        "notional": 250.0,
+        "sl": 0.06262641,
+        "tp": 0.0648630675,
+        "risk": 5.0,
+        "tier": "standard",
+        "fee_in": 0.125,
+        "opened_at": "2026-12-30 14:00:00 CST",
+        "opened_epoch": 1798610400,
+        "detected_at": "2026-12-30 14:31:42 CST",
+        "fill_window": "1m_post_signal",
+        "fill_minus_signal_min": 25.6,
+        "entry_ctx": {
+          "chg_1h": -2.1,
+          "chg_15m": -0.9,
+          "btc_4h": -0.54,
+          "btc_trend": "NONE",
+          "btc_price": 48584.9,
+          "btc_corr": 0.041,
+          "atr_pct": 3.51,
+          "cost_ratio": 7.79,
+          "is_extra": false
+        },
+        "limit_fill": true
+      }
+    },
     "cooldowns": {},
     "equity_curve": [
       {
@@ -413,11 +476,15 @@
       {
         "ts": "2026-12-30 13:34",
         "eq": 1393.0
+      },
+      {
+        "ts": "2026-12-30 14:31",
+        "eq": 1391.21
       }
     ],
     "stats": {
-      "orders_placed": 23,
-      "orders_filled": 9,
+      "orders_placed": 24,
+      "orders_filled": 10,
       "orders_expired": 13,
       "closed_trades": 9,
       "wins": 4,
@@ -428,35 +495,33 @@
     },
     "pending_orders": [
       {
-        "symbol": "STRKUSDT",
-        "side": "LONG",
-        "limit": 0.0639045,
-        "signal_entry": 0.06455,
+        "symbol": "ETHUSDT",
+        "side": "SHORT",
+        "limit": 1595.8,
+        "signal_entry": 1580.0,
         "notional": 250.0,
         "risk": 5.0,
         "tier": "standard",
-        "placed_at": "2026-12-30 13:34:23 CST",
-        "placed_epoch": 1798608863,
-        "expires_epoch": 1798610663,
+        "placed_at": "2026-12-30 14:31:42 CST",
+        "placed_epoch": 1798612302,
+        "expires_epoch": 1798614102,
         "entry_ctx": {
-          "chg_1h": -2.1,
-          "chg_15m": -0.9,
-          "btc_4h": -0.54,
-          "btc_trend": "NONE",
-          "btc_price": 48584.9,
-          "btc_corr": 0.041,
-          "atr_pct": 3.51,
-          "cost_ratio": 7.79,
+          "chg_1h": 2.05,
+          "chg_15m": 0.2,
+          "btc_4h": 1.04,
+          "btc_trend": "UP",
+          "btc_price": 48772.8,
+          "btc_corr": 0.931,
+          "atr_pct": 0.8,
+          "cost_ratio": 3.18,
           "is_extra": false
         },
-        "signal_id": "STRKUSDT_1798608863",
-        "last_price": 0.06455
+        "signal_id": "ETHUSDT_1798612302",
+        "last_price": 1580.0
       }
     ]
   },
   "recent_events": [
-    "[2026-12-29 11:51] #4 开仓 KORUUSDT LONG@6.2610 -> #6 挂反向SHORT限价@6.3236 (30m有效)",
-    "[2026-12-29 11:51] #6 平仓 BTWUSDT SHORT SL pnl=$-2.56",
     "[2026-12-29 11:51] #6 挂单过期跳过 CATIUSDT SHORT@0.0472",
     "[2026-12-29 13:41] #4 平仓 BIGTIMEUSDT LONG SL pnl=$-5.12",
     "[2026-12-29 13:41] #4 平仓 CATIUSDT LONG SL pnl=$-5.13",
@@ -514,7 +579,9 @@
     "[2026-12-30 11:37] #6 限价成交 MINIMAXUSDT LONG@25.2648 (TP:25.6438 SL:24.7595｜+3.2m｜巡检 12:36)",
     "[2026-12-30 11:59] #6 平仓 MINIMAXUSDT LONG SL pnl=$-2.56",
     "[2026-12-30 13:14] #4 平仓 POWERUSDT LONG SL pnl=$-5.13",
-    "[2026-12-30 13:34] #4 开仓 STRKUSDT SHORT@0.0645 -> #6 挂反向LONG限价@0.0639 (30m有效)"
+    "[2026-12-30 13:34] #4 开仓 STRKUSDT SHORT@0.0645 -> #6 挂反向LONG限价@0.0639 (30m有效)",
+    "[2026-12-30 14:31] #4 开仓 ETHUSDT LONG@1580.0000 -> #6 挂反向SHORT限价@1595.8000 (30m有效)",
+    "[2026-12-30 14:00] #6 限价成交 STRKUSDT LONG@0.0639 (TP:0.0649 SL:0.0626｜+25.6m｜巡检 14:31)"
   ],
   "recent_reviews": [
     "[#6反向限价] 进场：BELUSDT做多 @ 0.0767（标准档，风险 $5.0），信号 1h -1.74%、15m -0.46%确认；BTC 4h +0.05%趋势无趋势，与 BTC 相关系数 -0.03；成本门 ATR 9.05%，比率 20.10。\n持仓 44 分钟：开仓后第一根 15m 反转（-1.11%），最大有利 +2.31%、最大不利 -0.19%，全程未反向超 1%；BTC 持仓期间 +0.15%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
@@ -1051,6 +1118,48 @@
       "notional": 250.0,
       "risk": 5.0,
       "tier": "standard",
+      "status": "FILLED",
+      "fill_time": "2026-12-30 14:00:00 CST",
+      "fill_epoch": 1798610400,
+      "detected_fill_time": "2026-12-30 14:31:42 CST",
+      "fill_price": 0.0639045,
+      "tp": 0.0648630675,
+      "sl": 0.06262641,
+      "close_time": "",
+      "exit_price": null,
+      "exit_reason": "",
+      "pnl": null,
+      "fee_in": 0.125,
+      "fee_out": null,
+      "hold_min": null,
+      "mfe_pct": null,
+      "mae_pct": null,
+      "entry_ctx": {
+        "chg_1h": -2.1,
+        "chg_15m": -0.9,
+        "btc_4h": -0.54,
+        "btc_trend": "NONE",
+        "btc_price": 48584.9,
+        "btc_corr": 0.041,
+        "atr_pct": 3.51,
+        "cost_ratio": 7.79,
+        "is_extra": false
+      },
+      "fill_window": "1m_post_signal",
+      "fill_minus_signal_min": 25.6
+    },
+    {
+      "signal_id": "ETHUSDT_1798612302",
+      "signal_time": "2026-12-30 14:31:42 CST",
+      "signal_epoch": 1798612302,
+      "symbol": "ETHUSDT",
+      "sim4_side": "LONG",
+      "sim4_entry": 1580.0,
+      "sim6_side": "SHORT",
+      "sim6_limit": 1595.8,
+      "notional": 250.0,
+      "risk": 5.0,
+      "tier": "standard",
       "status": "PENDING",
       "fill_time": "",
       "fill_epoch": null,
@@ -1068,18 +1177,18 @@
       "mfe_pct": null,
       "mae_pct": null,
       "entry_ctx": {
-        "chg_1h": -2.1,
-        "chg_15m": -0.9,
-        "btc_4h": -0.54,
-        "btc_trend": "NONE",
-        "btc_price": 48584.9,
-        "btc_corr": 0.041,
-        "atr_pct": 3.51,
-        "cost_ratio": 7.79,
+        "chg_1h": 2.05,
+        "chg_15m": 0.2,
+        "btc_4h": 1.04,
+        "btc_trend": "UP",
+        "btc_price": 48772.8,
+        "btc_corr": 0.931,
+        "atr_pct": 0.8,
+        "cost_ratio": 3.18,
         "is_extra": false
       }
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798608867
+  "last_updated_epoch": 1798612305
 }
