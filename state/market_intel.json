@@ -1,8 +1,19 @@
 {
-  "updated_at": "2026-12-31 06:29:05 CST",
-  "updated_epoch": 1798669745,
+  "updated_at": "2026-12-31 06:39:24 CST",
+  "updated_epoch": 1798670364,
   "earnings_updated_epoch": 1798664916,
   "lives": [
+    {
+      "id": 3223810,
+      "ts": 1798669752,
+      "time_cst": "12-31 06:29",
+      "date_cst": "2026-12-31",
+      "title": "提醒：日内请重点关注（以下均为北京时间）",
+      "text": "① 全天 澳大利亚、日本、韩国、德国、法国、英国等多地休市；\n\n② 07:00 韩国CPI；\n\n③ 09:30 中国官方制造业、非制造业、综合PMI；\n\n④ 21:30 美国首次申请失业救济人数；\n\n微信小程序搜索“见闻历”，了解更多。",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3223810"
+    },
     {
       "id": 3223815,
       "ts": 1798669731,
@@ -541,17 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3223759"
-    },
-    {
-      "id": 3223758,
-      "ts": 1798658601,
-      "time_cst": "12-31 03:23",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "墨西哥总统辛鲍姆：任何认为不应向古巴提供人道主义援助的人都是没有良心的。\n\n这关乎儿童、老人以及处境极其脆弱的人群，不能拒绝向需要帮助的人提供食物。\n\n我们希望什么？我们期盼什么？我们希望达成一项尊重古巴人民主权的和平解决方案，让燃料能够运抵古巴，并解除封锁。\n\n让古巴人民自己决定他们想走的方向。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223758"
     }
   ],
   "macro_events": [
