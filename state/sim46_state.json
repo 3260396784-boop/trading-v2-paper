@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-30 16:44:41 CST",
-  "cycles": 39,
+  "last_updated": "2026-12-30 17:33:27 CST",
+  "cycles": 40,
   "last_digest_day": "2026-12-30",
   "btc_ctx": {
     "trend": "UP",
-    "chg_4h": 1.53,
-    "price": 48716.5
+    "chg_4h": 1.89,
+    "price": 48722.1
   },
   "pool_size": 40,
   "pool_top10": [
@@ -24,11 +24,11 @@
   ],
   "sim4": {
     "initial_equity": 1400.0,
-    "cash": 1391.75,
+    "cash": 1391.6875,
     "day": "2026-12-30",
     "day_start_equity": 1404.6615,
     "day_realized": -1.7,
-    "entries_today": 14,
+    "entries_today": 15,
     "halted_day": false,
     "positions": {
       "STRKUSDT": {
@@ -36,8 +36,8 @@
         "symbol": "STRKUSDT",
         "side": "SHORT",
         "entry": 0.06455,
-        "last_price": 0.06442,
-        "price_updated_at": "2026-12-30 16:44:36 CST",
+        "last_price": 0.0653,
+        "price_updated_at": "2026-12-30 17:33:19 CST",
         "notional": 250.0,
         "sl": 0.065841,
         "tp": 0.061967999999999995,
@@ -63,8 +63,8 @@
         "symbol": "ETHUSDT",
         "side": "LONG",
         "entry": 1580.0,
-        "last_price": 1576.03,
-        "price_updated_at": "2026-12-30 16:44:36 CST",
+        "last_price": 1575.29,
+        "price_updated_at": "2026-12-30 17:33:19 CST",
         "notional": 250.0,
         "sl": 1548.3999999999999,
         "tp": 1643.2,
@@ -90,8 +90,8 @@
         "symbol": "NEARUSDT",
         "side": "LONG",
         "entry": 2.373,
-        "last_price": 2.373,
-        "price_updated_at": "2026-12-30 16:44:36 CST",
+        "last_price": 2.399,
+        "price_updated_at": "2026-12-30 17:33:19 CST",
         "notional": 250.0,
         "sl": 2.32554,
         "tp": 2.4679200000000003,
@@ -109,6 +109,33 @@
           "btc_corr": 0.656,
           "atr_pct": 2.15,
           "cost_ratio": 4.78,
+          "is_extra": false
+        }
+      },
+      "BTWUSDT": {
+        "signal_id": "BTWUSDT_1798623199",
+        "symbol": "BTWUSDT",
+        "side": "LONG",
+        "entry": 0.444,
+        "last_price": 0.444,
+        "price_updated_at": "2026-12-30 17:33:19 CST",
+        "notional": 125.0,
+        "sl": 0.43512,
+        "tp": 0.46176,
+        "risk": 2.5,
+        "tier": "wild",
+        "fee_in": 0.0625,
+        "opened_at": "2026-12-30 17:33:19 CST",
+        "opened_epoch": 1798623199,
+        "entry_ctx": {
+          "chg_1h": 2.03,
+          "chg_15m": 0.9,
+          "btc_4h": 1.89,
+          "btc_trend": "UP",
+          "btc_price": 48722.1,
+          "btc_corr": -0.042,
+          "atr_pct": 6.02,
+          "cost_ratio": 4.82,
           "is_extra": false
         }
       }
@@ -286,6 +313,10 @@
       {
         "ts": "2026-12-30 16:44",
         "eq": 1391.63
+      },
+      {
+        "ts": "2026-12-30 17:33",
+        "eq": 1390.78
       }
     ],
     "stats": {
@@ -302,13 +333,45 @@
   },
   "sim6": {
     "initial_equity": 1400.0,
-    "cash": 1391.25,
+    "cash": 1391.125,
     "day": "2026-12-30",
     "day_start_equity": 1396.1878,
     "day_realized": -3.44,
     "entries_today": 0,
     "halted_day": false,
-    "positions": {},
+    "positions": {
+      "NEARUSDT#1798621080": {
+        "signal_id": "NEARUSDT_1798620276",
+        "symbol": "NEARUSDT",
+        "side": "SHORT",
+        "entry": 2.39673,
+        "last_price": 2.399,
+        "price_updated_at": "2026-12-30 17:33:19 CST",
+        "notional": 250.0,
+        "sl": 2.4446646,
+        "tp": 2.36077905,
+        "risk": 5.0,
+        "tier": "standard",
+        "fee_in": 0.125,
+        "opened_at": "2026-12-30 16:58:00 CST",
+        "opened_epoch": 1798621080,
+        "detected_at": "2026-12-30 17:33:19 CST",
+        "fill_window": "1m_post_signal",
+        "fill_minus_signal_min": 13.4,
+        "entry_ctx": {
+          "chg_1h": 1.47,
+          "chg_15m": 0.85,
+          "btc_4h": 1.53,
+          "btc_trend": "UP",
+          "btc_price": 48716.5,
+          "btc_corr": 0.656,
+          "atr_pct": 2.15,
+          "cost_ratio": 4.78,
+          "is_extra": false
+        },
+        "limit_fill": true
+      }
+    },
     "cooldowns": {},
     "equity_curve": [
       {
@@ -466,11 +529,15 @@
       {
         "ts": "2026-12-30 16:44",
         "eq": 1391.25
+      },
+      {
+        "ts": "2026-12-30 17:33",
+        "eq": 1390.89
       }
     ],
     "stats": {
-      "orders_placed": 26,
-      "orders_filled": 11,
+      "orders_placed": 27,
+      "orders_filled": 12,
       "orders_expired": 14,
       "closed_trades": 11,
       "wins": 5,
@@ -481,35 +548,33 @@
     },
     "pending_orders": [
       {
-        "symbol": "NEARUSDT",
+        "symbol": "BTWUSDT",
         "side": "SHORT",
-        "limit": 2.39673,
-        "signal_entry": 2.373,
-        "notional": 250.0,
-        "risk": 5.0,
-        "tier": "standard",
-        "placed_at": "2026-12-30 16:44:36 CST",
-        "placed_epoch": 1798620276,
-        "expires_epoch": 1798622076,
+        "limit": 0.44844,
+        "signal_entry": 0.444,
+        "notional": 125.0,
+        "risk": 2.5,
+        "tier": "wild",
+        "placed_at": "2026-12-30 17:33:19 CST",
+        "placed_epoch": 1798623199,
+        "expires_epoch": 1798624999,
         "entry_ctx": {
-          "chg_1h": 1.47,
-          "chg_15m": 0.85,
-          "btc_4h": 1.53,
+          "chg_1h": 2.03,
+          "chg_15m": 0.9,
+          "btc_4h": 1.89,
           "btc_trend": "UP",
-          "btc_price": 48716.5,
-          "btc_corr": 0.656,
-          "atr_pct": 2.15,
-          "cost_ratio": 4.78,
+          "btc_price": 48722.1,
+          "btc_corr": -0.042,
+          "atr_pct": 6.02,
+          "cost_ratio": 4.82,
           "is_extra": false
         },
-        "signal_id": "NEARUSDT_1798620276",
-        "last_price": 2.373
+        "signal_id": "BTWUSDT_1798623199",
+        "last_price": 0.444
       }
     ]
   },
   "recent_events": [
-    "[2026-12-29 16:00] #4 开仓 ZHIPUUSDT SHORT@50.8400 -> #6 挂反向LONG限价@50.3316 (30m有效)",
-    "[2026-12-29 16:00] #6 挂单过期跳过 MINIMAXUSDT LONG@28.5219",
     "[2026-12-29 17:00] #6 挂单过期跳过 ZHIPUUSDT LONG@50.3316",
     "[2026-12-29 18:59] #6 平仓 UNIUSDT LONG SL pnl=$-5.13",
     "[2026-12-29 22:44] #4 平仓 ZECUSDT LONG TP pnl=$+9.88",
@@ -567,7 +632,9 @@
     "[2026-12-30 16:44] #4 平仓 FRAXUSDT SHORT SL pnl=$-5.13",
     "[2026-12-30 16:44] #4 开仓 NEARUSDT LONG@2.3730 -> #6 挂反向SHORT限价@2.3967 (30m有效)",
     "[2026-12-30 15:54] #6 限价成交 FRAXUSDT LONG@0.2674 (TP:0.2714 SL:0.2621｜+3.7m｜巡检 16:44)",
-    "[2026-12-30 16:14] #6 平仓 FRAXUSDT LONG TP pnl=$+3.63"
+    "[2026-12-30 16:14] #6 平仓 FRAXUSDT LONG TP pnl=$+3.63",
+    "[2026-12-30 17:33] #4 开仓 BTWUSDT LONG@0.4440 -> #6 挂反向SHORT限价@0.4484 (30m有效)",
+    "[2026-12-30 16:58] #6 限价成交 NEARUSDT SHORT@2.3967 (TP:2.3608 SL:2.4447｜+13.4m｜巡检 17:33)"
   ],
   "recent_reviews": [
     "[#6反向限价] 进场：BTWUSDT做空 @ 0.5037（妖币档，风险 $2.5），信号 1h +9.48%、15m +1.64%确认；BTC 4h +0.87%趋势无趋势，与 BTC 相关系数 0.15；成本门 ATR 6.10%，比率 4.88。\n持仓 29 分钟：开仓后第一根 15m 反转（+1.43%），最大有利 +0.00%、最大不利 -6.36%，开仓 15 分钟后首次反向超 1%；BTC 持仓期间 +0.26%，出场时趋势无趋势。\n结论：止损（记账 pnl $-2.56）。动量延续打穿止损。",
@@ -1228,6 +1295,48 @@
       "notional": 250.0,
       "risk": 5.0,
       "tier": "standard",
+      "status": "FILLED",
+      "fill_time": "2026-12-30 16:58:00 CST",
+      "fill_epoch": 1798621080,
+      "detected_fill_time": "2026-12-30 17:33:19 CST",
+      "fill_price": 2.39673,
+      "tp": 2.36077905,
+      "sl": 2.4446646,
+      "close_time": "",
+      "exit_price": null,
+      "exit_reason": "",
+      "pnl": null,
+      "fee_in": 0.125,
+      "fee_out": null,
+      "hold_min": null,
+      "mfe_pct": null,
+      "mae_pct": null,
+      "entry_ctx": {
+        "chg_1h": 1.47,
+        "chg_15m": 0.85,
+        "btc_4h": 1.53,
+        "btc_trend": "UP",
+        "btc_price": 48716.5,
+        "btc_corr": 0.656,
+        "atr_pct": 2.15,
+        "cost_ratio": 4.78,
+        "is_extra": false
+      },
+      "fill_window": "1m_post_signal",
+      "fill_minus_signal_min": 13.4
+    },
+    {
+      "signal_id": "BTWUSDT_1798623199",
+      "signal_time": "2026-12-30 17:33:19 CST",
+      "signal_epoch": 1798623199,
+      "symbol": "BTWUSDT",
+      "sim4_side": "LONG",
+      "sim4_entry": 0.444,
+      "sim6_side": "SHORT",
+      "sim6_limit": 0.44844,
+      "notional": 125.0,
+      "risk": 2.5,
+      "tier": "wild",
       "status": "PENDING",
       "fill_time": "",
       "fill_epoch": null,
@@ -1245,18 +1354,18 @@
       "mfe_pct": null,
       "mae_pct": null,
       "entry_ctx": {
-        "chg_1h": 1.47,
-        "chg_15m": 0.85,
-        "btc_4h": 1.53,
+        "chg_1h": 2.03,
+        "chg_15m": 0.9,
+        "btc_4h": 1.89,
         "btc_trend": "UP",
-        "btc_price": 48716.5,
-        "btc_corr": 0.656,
-        "atr_pct": 2.15,
-        "cost_ratio": 4.78,
+        "btc_price": 48722.1,
+        "btc_corr": -0.042,
+        "atr_pct": 6.02,
+        "cost_ratio": 4.82,
         "is_extra": false
       }
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798620281
+  "last_updated_epoch": 1798623207
 }
