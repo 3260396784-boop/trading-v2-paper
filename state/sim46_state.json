@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-31 07:06:52 CST",
-  "cycles": 57,
+  "last_updated": "2026-12-31 07:43:04 CST",
+  "cycles": 58,
   "last_digest_day": "2026-12-30",
   "btc_ctx": {
     "trend": "UP",
     "chg_4h": 2.74,
-    "price": 49751.6
+    "price": 49750.0
   },
   "pool_size": 40,
   "pool_top10": [
@@ -37,7 +37,7 @@
         "side": "SHORT",
         "entry": 0.2619,
         "last_price": 0.2605,
-        "price_updated_at": "2026-12-31 07:06:47 CST",
+        "price_updated_at": "2026-12-31 07:43:01 CST",
         "notional": 250.0,
         "sl": 0.26713800000000004,
         "tp": 0.25142400000000004,
@@ -63,8 +63,8 @@
         "symbol": "ALGOUSDT",
         "side": "SHORT",
         "entry": 0.11662,
-        "last_price": 0.11714,
-        "price_updated_at": "2026-12-31 07:06:47 CST",
+        "last_price": 0.11725,
+        "price_updated_at": "2026-12-31 07:43:01 CST",
         "notional": 250.0,
         "sl": 0.1189524,
         "tp": 0.11195519999999999,
@@ -90,8 +90,8 @@
         "symbol": "BTCUSDT",
         "side": "LONG",
         "entry": 49612.0,
-        "last_price": 49751.6,
-        "price_updated_at": "2026-12-31 07:06:47 CST",
+        "last_price": 49750.0,
+        "price_updated_at": "2026-12-31 07:43:01 CST",
         "notional": 250.0,
         "sl": 48619.76,
         "tp": 51596.48,
@@ -117,8 +117,8 @@
         "symbol": "TAOUSDT",
         "side": "LONG",
         "entry": 155.82,
-        "last_price": 155.82,
-        "price_updated_at": "2026-12-31 07:06:47 CST",
+        "last_price": 156.03,
+        "price_updated_at": "2026-12-31 07:43:01 CST",
         "notional": 250.0,
         "sl": 152.7036,
         "tp": 162.0528,
@@ -392,6 +392,10 @@
       {
         "ts": "2026-12-31 07:06",
         "eq": 1351.68
+      },
+      {
+        "ts": "2026-12-31 07:43",
+        "eq": 1351.77
       }
     ],
     "stats": {
@@ -421,7 +425,7 @@
         "side": "LONG",
         "entry": 0.259281,
         "last_price": 0.2605,
-        "price_updated_at": "2026-12-31 07:06:47 CST",
+        "price_updated_at": "2026-12-31 07:43:01 CST",
         "notional": 250.0,
         "sl": 0.25409538,
         "tp": 0.263170215,
@@ -676,12 +680,16 @@
       {
         "ts": "2026-12-31 07:06",
         "eq": 1401.05
+      },
+      {
+        "ts": "2026-12-31 07:43",
+        "eq": 1401.05
       }
     ],
     "stats": {
       "orders_placed": 41,
       "orders_filled": 17,
-      "orders_expired": 23,
+      "orders_expired": 24,
       "closed_trades": 16,
       "wins": 9,
       "losses": 7,
@@ -689,36 +697,9 @@
       "gross_win": 32.61,
       "gross_loss": 30.75
     },
-    "pending_orders": [
-      {
-        "symbol": "TAOUSDT",
-        "side": "SHORT",
-        "limit": 157.3782,
-        "signal_entry": 155.82,
-        "notional": 250.0,
-        "risk": 5.0,
-        "tier": "standard",
-        "placed_at": "2026-12-31 07:06:47 CST",
-        "placed_epoch": 1798672007,
-        "expires_epoch": 1798673807,
-        "entry_ctx": {
-          "chg_1h": 2.19,
-          "chg_15m": 0.34,
-          "btc_4h": 2.74,
-          "btc_trend": "UP",
-          "btc_price": 49751.6,
-          "btc_corr": 0.345,
-          "atr_pct": 3.27,
-          "cost_ratio": 7.26,
-          "is_extra": false
-        },
-        "signal_id": "TAOUSDT_1798672007",
-        "last_price": 155.82
-      }
-    ]
+    "pending_orders": []
   },
   "recent_events": [
-    "[2026-12-30 13:34] #4 开仓 STRKUSDT SHORT@0.0645 -> #6 挂反向LONG限价@0.0639 (30m有效)",
     "[2026-12-30 14:31] #4 开仓 ETHUSDT LONG@1580.0000 -> #6 挂反向SHORT限价@1595.8000 (30m有效)",
     "[2026-12-30 14:00] #6 限价成交 STRKUSDT LONG@0.0639 (TP:0.0649 SL:0.0626｜+25.6m｜巡检 14:31)",
     "[2026-12-30 15:44] #4 平仓 ALGOUSDT LONG TP pnl=$+9.87",
@@ -777,7 +758,8 @@
     "[2026-12-31 06:29] #4 开仓 BTCUSDT LONG@49612.0000 -> #6 挂反向SHORT限价@50108.1200 (30m有效)",
     "[2026-12-31 06:44] #4 平仓 HOMEUSDT LONG SL pnl=$-5.12",
     "[2026-12-31 07:06] #4 开仓 TAOUSDT LONG@155.8200 -> #6 挂反向SHORT限价@157.3782 (30m有效)",
-    "[2026-12-31 07:06] #6 挂单过期跳过 BTCUSDT SHORT@50108.1200"
+    "[2026-12-31 07:06] #6 挂单过期跳过 BTCUSDT SHORT@50108.1200",
+    "[2026-12-31 07:43] #6 挂单过期跳过 TAOUSDT SHORT@157.3782"
   ],
   "recent_reviews": [
     "[#6反向限价] 进场：RIVERUSDT做空 @ 1.6484（标准档，风险 $5.0），信号 1h +3.24%、15m +0.65%确认；BTC 4h -0.52%趋势无趋势，与 BTC 相关系数 0.02；成本门 ATR 4.70%，比率 10.45。\n持仓 95 分钟：开仓后第一根 15m 反转（+1.13%），最大有利 +2.02%、最大不利 -1.58%，开仓 6 分钟后首次反向超 1%；BTC 持仓期间 +0.10%，出场时趋势无趋势。\n结论：止盈（记账 pnl $+3.62）。动量衰减反转吃满止盈。",
@@ -2050,7 +2032,7 @@
       "notional": 250.0,
       "risk": 5.0,
       "tier": "standard",
-      "status": "PENDING",
+      "status": "EXPIRED",
       "fill_time": "",
       "fill_epoch": null,
       "detected_fill_time": "",
@@ -2080,5 +2062,5 @@
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798672012
+  "last_updated_epoch": 1798674184
 }
