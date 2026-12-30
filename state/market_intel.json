@@ -1,8 +1,19 @@
 {
-  "updated_at": "2026-12-31 03:32:02 CST",
-  "updated_epoch": 1798659122,
+  "updated_at": "2026-12-31 03:49:51 CST",
+  "updated_epoch": 1798660191,
   "earnings_updated_epoch": 1798652566,
   "lives": [
+    {
+      "id": 3223762,
+      "ts": 1798659254,
+      "time_cst": "12-31 03:34",
+      "date_cst": "2026-12-31",
+      "title": "",
+      "text": "伊朗Press TV发布了伊朗最高领袖的最新照片。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223762"
+    },
     {
       "id": 3223761,
       "ts": 1798659075,
@@ -541,17 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3223711"
-    },
-    {
-      "id": 3223710,
-      "ts": 1798647915,
-      "time_cst": "12-31 00:25",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "纽约银日内跌幅达2.0%，报40.64美元/盎司。\n\n现货白银日内跌幅达1.5%，报40.57美元/盎司。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223710"
     }
   ],
   "macro_events": [
