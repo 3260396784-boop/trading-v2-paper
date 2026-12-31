@@ -1,0 +1,2 @@
+closed_at,market,symbol,side,entry_time,entry_price,exit_price,qty,notional,planned_risk,gross_pnl,fees,funding,net_pnl,r_multiple,exit_reason
+2026-12-31 01:57:03 UTC,crypto,NEARUSDT,SHORT,2026-12-15 01:35:18 UTC,2.263868,2.634881,30.322872,68.65,17.50,-11.2502,0.0743,0.1648,-11.4892,-0.657,TRAIL_STOP
