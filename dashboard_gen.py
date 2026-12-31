@@ -363,12 +363,21 @@ def _smooth_delayed_equity_spikes(curve: List[Dict]) -> tuple:
     return out, smoothed_cnt
 
 
+def _trade_dual_pnl(t: Dict) -> float:
+    if t.get("net_pnl_after_all_fees") is not None:
+        return float(t["net_pnl_after_all_fees"])
+    fee_in = float(t.get("fee_in") or 0.0)
+    if t.get("pnl_after_exit_fee") is not None:
+        return float(t["pnl_after_exit_fee"]) - fee_in
+    return float(t.get("pnl") or 0.0) - fee_in
+
+
 def _compute_breakdowns(s6_limit_trades: List[Dict]) -> Dict:
-    """P2 #12 & P0 #7: Side, symbol, hold-time distribution, and MFE/MAE (raw 15m extreme vs SL-capped)."""
+    """Side, symbol, hold-time distribution, and MFE/MAE using dual-fee net PnL."""
     by_side = {}
     for side in ("LONG", "SHORT"):
         sub = [t for t in s6_limit_trades if t.get("side") == side]
-        wins = [t for t in sub if float(t.get("pnl", 0.0)) > 0]
+        wins = [t for t in sub if _trade_dual_pnl(t) > 0]
         mfes = [float(t.get("mfe_pct", 0.0)) for t in sub]
         maes = [float(t.get("mae_pct", 0.0)) for t in sub]
         maes_cap = [max(-2.0, m) for m in maes]
@@ -377,7 +386,7 @@ def _compute_breakdowns(s6_limit_trades: List[Dict]) -> Dict:
             "wins": len(wins),
             "losses": len(sub) - len(wins),
             "win_rate_pct": round(len(wins) / len(sub) * 100.0, 1) if sub else 0.0,
-            "net_pnl": round(sum(float(t.get("pnl", 0.0)) for t in sub), 2),
+            "net_pnl": round(sum(_trade_dual_pnl(t) for t in sub), 2),
             "avg_mfe": round(sum(mfes) / len(mfes), 2) if mfes else 0.0,
             "avg_mae": round(sum(maes) / len(maes), 2) if maes else 0.0,
             "avg_mae_capped": round(sum(maes_cap) / len(maes_cap), 2) if maes_cap else 0.0,
@@ -388,13 +397,13 @@ def _compute_breakdowns(s6_limit_trades: List[Dict]) -> Dict:
         sym_map.setdefault(t.get("symbol", "-"), []).append(t)
     by_symbol = []
     for sym, sub in sym_map.items():
-        wins = sum(1 for t in sub if float(t.get("pnl", 0.0)) > 0)
+        wins = sum(1 for t in sub if _trade_dual_pnl(t) > 0)
         by_symbol.append({
             "symbol": sym,
             "n": len(sub),
             "wins": wins,
             "losses": len(sub) - wins,
-            "net_pnl": round(sum(float(t.get("pnl", 0.0)) for t in sub), 2),
+            "net_pnl": round(sum(_trade_dual_pnl(t) for t in sub), 2),
         })
     by_symbol.sort(key=lambda x: (-x["n"], -x["net_pnl"]))
 
@@ -431,195 +440,201 @@ def _compute_breakdowns(s6_limit_trades: List[Dict]) -> Dict:
     }
 
 
+def _load_jsonl_records(path: str) -> List[Dict]:
+    if not os.path.exists(path):
+        return []
+    out: List[Dict] = []
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+                risk = float(rec.get("risk") or (2.5 if rec.get("tier") == "wild" else 5.0))
+                pnl_dual = _trade_dual_pnl(rec)
+                rec["risk"] = risk
+                rec["net_pnl_after_all_fees"] = round(pnl_dual, 4)
+                rec["r_multiple"] = round(pnl_dual / risk, 2) if risk > 0 else 0.0
+                out.append(rec)
+            except Exception:
+                continue
+    return out
+
+
+def _load_legacy_v36_summary(state_dir: str) -> Dict:
+    """Load read-only archived v3.6 ledger (raw vs clean + isolated lookahead trades)."""
+    leg_state_path = os.path.join(state_dir, "sim46_legacy_v36.json")
+    leg_trades_path = os.path.join(state_dir, "sim46_trades_legacy_v36.jsonl")
+    if not os.path.exists(leg_state_path):
+        return {"available": False}
+    try:
+        with open(leg_state_path, "r", encoding="utf-8") as f:
+            leg_state = json.load(f)
+    except Exception:
+        return {"available": False}
+
+    all_trades = _load_jsonl_records(leg_trades_path)
+    s6_limit = [t for t in all_trades if t.get("book") == "sim6" and t.get("limit_fill") is True]
+    alignment = _reconstruct_signal_alignment(leg_state, s6_limit)
+    isolated: List[Dict] = []
+    lookahead_closed_keys = set()
+    for row in alignment:
+        sig_ep = int(row.get("signal_epoch") or _parse_cst_epoch(row.get("signal_time", "")) or 0)
+        fill_ep = int(row.get("fill_epoch") or _parse_cst_epoch(row.get("fill_time", "")) or 0) if row.get("fill_time") else 0
+        if sig_ep > 0 and fill_ep > 0 and fill_ep < sig_ep:
+            d_min = round((fill_ep - sig_ep) / 60.0, 1)
+            isolated.append({
+                "symbol": row.get("symbol", ""),
+                "signal_time": row.get("signal_time", ""),
+                "fill_time": row.get("fill_time", ""),
+                "delta_min": d_min,
+                "status": row.get("status", ""),
+                "exit_reason": row.get("exit_reason", ""),
+                "pnl_exit_fee": row.get("pnl"),
+                "fee_in": row.get("fee_in"),
+                "net_pnl_dual": round(float(row.get("pnl") or 0.0) - float(row.get("fee_in") or 0.0), 4) if row.get("pnl") is not None else None,
+            })
+            if row.get("status") == "CLOSED":
+                lookahead_closed_keys.add((row.get("symbol"), str(row.get("close_time", ""))[:16]))
+
+    def _stats(rows: List[Dict]) -> Dict:
+        n = len(rows)
+        exit_sum = round(sum(float(t.get("pnl_after_exit_fee", t.get("pnl", 0.0))) for t in rows), 2)
+        dual_vals = [_trade_dual_pnl(t) for t in rows]
+        dual_sum = round(sum(dual_vals), 2)
+        wins = [v for v in dual_vals if v > 0]
+        losses = [v for v in dual_vals if v <= 0]
+        gw = sum(wins)
+        gl = abs(sum(losses))
+        # Exit-fee PF for direct parity check with old v3.6 snapshot
+        e_wins = [float(t.get("pnl", 0.0)) for t in rows if float(t.get("pnl", 0.0)) > 0]
+        e_losses = [abs(float(t.get("pnl", 0.0))) for t in rows if float(t.get("pnl", 0.0)) <= 0]
+        e_gw, e_gl = sum(e_wins), sum(e_losses)
+        return {
+            "n": n,
+            "wins": len(wins),
+            "losses": len(losses),
+            "win_rate_pct": round(len(wins) / n * 100.0, 1) if n else 0.0,
+            "pnl_exit_fee": exit_sum,
+            "net_pnl_dual": dual_sum,
+            "expectancy_dual": round(dual_sum / n, 2) if n else 0.0,
+            "pf_dual": round(gw / gl, 2) if gl > 0 else (99.0 if gw > 0 else 0.0),
+            "pf_exit_fee": round(e_gw / e_gl, 2) if e_gl > 0 else (99.0 if e_gw > 0 else 0.0),
+        }
+
+    clean = [
+        t for t in s6_limit
+        if (t.get("symbol"), str(t.get("closed_at", ""))[:16]) not in lookahead_closed_keys
+    ]
+    st6 = (leg_state.get("sim6") or {}).get("stats") or {}
+    return {
+        "available": True,
+        "archive_files": ["state/sim46_legacy_v36.json", "state/sim46_trades_legacy_v36.jsonl"],
+        "last_updated": leg_state.get("last_updated", ""),
+        "cycles": leg_state.get("cycles", 0),
+        "orders_placed": int(st6.get("orders_placed", 0)),
+        "orders_filled": int(st6.get("orders_filled", 0)),
+        "orders_expired": int(st6.get("orders_expired", 0)),
+        "raw": _stats(s6_limit),
+        "clean": _stats(clean),
+        "clean_closed_sample": len(clean),
+        "isolated_lookahead": isolated,
+        "trades": s6_limit[::-1],
+    }
+
+
 def _load_sim46_bundle(state_dir: str) -> Dict:
-    """Load Track 2 (Muse #6 vs #4) state, trades, exact reconciliation, alignment & breakdowns."""
+    """Load Track 2 v3.7 Dual-Book state (v3.7-aligned-15m & v3.7-audit-1m) + archived v3.6."""
+    from muse_sim6 import (
+        BOOK_VERSION_15M,
+        BOOK_VERSION_1M,
+        LEDGER_VERSION,
+        compute_sim6_book_metrics,
+    )
+
     sim_state_path = os.path.join(state_dir, "sim46_state.json")
-    sim_trades_path = os.path.join(state_dir, "sim46_trades.jsonl")
+    legacy_v36 = _load_legacy_v36_summary(state_dir)
+    empty_ret = {
+        "available": False,
+        "ledger_version": LEDGER_VERSION,
+        "state": None,
+        "metrics_15m": None,
+        "metrics_1m": None,
+        "trades": [],
+        "trades_15m": [],
+        "trades_1m": [],
+        "trades_sim4": [],
+        "signal_alignment": [],
+        "breakdowns_15m": None,
+        "breakdowns_1m": None,
+        "param_changelog": [],
+        "pool_snapshot": [],
+        "pool_snapshot_meta": [],
+        "pool_snapshot_time": "",
+        "legacy_v36": legacy_v36,
+    }
     if not os.path.exists(sim_state_path):
-        return {"available": False, "state": None, "metrics": None, "trades": [], "signal_alignment": [], "breakdowns": None}
+        return empty_ret
 
     try:
         with open(sim_state_path, "r", encoding="utf-8") as f:
             sim_state = json.load(f)
     except Exception:
-        return {"available": False, "state": None, "metrics": None, "trades": [], "signal_alignment": [], "breakdowns": None}
+        return empty_ret
 
-    all_trades: List[Dict] = []
-    if os.path.exists(sim_trades_path):
-        with open(sim_trades_path, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    rec = json.loads(line)
-                    risk = float(rec.get("risk") or (2.5 if rec.get("tier") == "wild" else 5.0))
-                    pnl = float(rec.get("pnl", 0.0))
-                    rec["risk"] = risk
-                    rec["r_multiple"] = round(pnl / risk, 2) if risk > 0 else 0.0
-                    all_trades.append(rec)
-                except Exception:
-                    continue
+    if "sim6_15m" not in sim_state or "sim6_1m" not in sim_state:
+        empty_ret["state"] = sim_state
+        return empty_ret
 
-    # Section 7 strict filter: ONLY book == "sim6" and limit_fill is True
-    s6_limit_trades = [t for t in all_trades if t.get("book") == "sim6" and t.get("limit_fill") is True]
-    n = len(s6_limit_trades)
-    pnls = [float(t.get("pnl", 0.0)) for t in s6_limit_trades]
-    wins = [t for t in s6_limit_trades if float(t.get("pnl", 0.0)) > 0]
-    losses = [t for t in s6_limit_trades if float(t.get("pnl", 0.0)) <= 0]
-    net_pnl = round(sum(pnls), 2)
-    gross_w = sum(float(t.get("pnl", 0.0)) for t in wins)
-    gross_l = abs(sum(float(t.get("pnl", 0.0)) for t in losses))
-    avg_w = gross_w / len(wins) if wins else 0.0
-    avg_l = gross_l / len(losses) if losses else 0.0
-    rr = round(avg_w / avg_l, 2) if avg_l > 0 else 0.0
-    pf = round(gross_w / gross_l, 2) if gross_l > 0 else (99.0 if gross_w > 0 else 0.0)
-    exp_u = round(net_pnl / n, 2) if n > 0 else 0.0
-    wr = round(len(wins) / n * 100.0, 1) if n > 0 else 0.0
+    sim_trades_v37_path = os.path.join(state_dir, "sim46_trades_v37.jsonl")
+    all_trades = _load_jsonl_records(sim_trades_v37_path)
+    trades_15m = [t for t in all_trades if t.get("book") == "sim6_15m" and t.get("limit_fill") is True]
+    trades_1m = [t for t in all_trades if t.get("book") == "sim6_1m" and t.get("limit_fill") is True]
+    trades_sim4 = [t for t in all_trades if t.get("book") == "sim4"]
 
-    # P2 #11: Rough 95% confidence interval for expectancy when n >= 2
-    ci95_low = None
-    ci95_high = None
-    if n >= 2:
-        mean = sum(pnls) / n
-        var = sum((x - mean) ** 2 for x in pnls) / (n - 1)
-        half = 1.96 * math.sqrt(var) / math.sqrt(n)
-        ci95_low = round(mean - half, 2)
-        ci95_high = round(mean + half, 2)
+    metrics_15m = compute_sim6_book_metrics(sim_state["sim6_15m"], trades_15m, "sim6_15m", "15m_touch", BOOK_VERSION_15M)
+    metrics_1m = compute_sim6_book_metrics(sim_state["sim6_1m"], trades_1m, "sim6_1m", "strict_1m", BOOK_VERSION_1M)
 
-    s6 = sim_state.get("sim6") or {}
-    st6 = s6.get("stats") or {}
-    init_eq = float(s6.get("initial_equity", 1400.0))
-    cash = float(s6.get("cash", init_eq))
-    open_upnl = round(
-        sum(
-            float(p.get("notional", 0.0))
-            * (1.0 if p.get("side") == "LONG" else -1.0)
-            * (float(p.get("last_price", p.get("entry", 0.0))) - float(p.get("entry", 0.0)))
-            / float(p.get("entry", 1.0))
-            for p in (s6.get("positions") or {}).values()
-            if float(p.get("entry", 0.0)) > 0
-        ),
-        2,
-    )
-    mtm_eq = round(cash + open_upnl, 2)
-    fee_in_closed = round(sum(float(t.get("fee_in", 0.0)) for t in s6_limit_trades), 4)
-    fee_in_open = round(sum(float(p.get("fee_in", 0.0)) for p in (s6.get("positions") or {}).values()), 4)
-    total_fee_in = round(init_eq + net_pnl - cash, 4)
-    reconcile_diff = round((init_eq - total_fee_in + net_pnl + open_upnl) - mtm_eq, 2)
-
-    placed = int(st6.get("orders_placed", 0))
-    filled = int(st6.get("orders_filled", 0))
-    expired = int(st6.get("orders_expired", 0))
-    fill_rate = round(filled / placed * 100.0, 1) if placed > 0 else 0.0
-    expired_rate = round(expired / placed * 100.0, 1) if placed > 0 else 0.0
-    filled_progress_pct = round(min(100.0, filled / 30.0 * 100.0), 1)
-
-    # Round 2 P0 #1–3: Audit lookahead (fill_time < signal_time) on signal alignment WITHOUT altering history
-    alignment = _reconstruct_signal_alignment(sim_state, s6_limit_trades)
-    lookahead_closed_keys = set()
-    lookahead_fill_count = 0
-    for row in alignment:
-        sig_ep = int(row.get("signal_epoch") or _parse_cst_epoch(row.get("signal_time", "")) or 0)
-        fill_ep = int(row.get("fill_epoch") or _parse_cst_epoch(row.get("fill_time", "")) or 0) if row.get("fill_time") else 0
-        if sig_ep > 0 and fill_ep > 0:
-            delta_min = round((fill_ep - sig_ep) / 60.0, 1)
-            row["fill_minus_signal_min"] = delta_min
-            row["lookahead_flag"] = delta_min < 0
-        else:
-            row["fill_minus_signal_min"] = None
-            row["lookahead_flag"] = False
-        if row["lookahead_flag"]:
-            lookahead_fill_count += 1
-            if row.get("status") == "CLOSED":
-                lookahead_closed_keys.add((row.get("symbol"), str(row.get("close_time", ""))[:16]))
-
-    clean_trades = [
-        t for t in s6_limit_trades
-        if (t.get("symbol"), str(t.get("closed_at", ""))[:16]) not in lookahead_closed_keys
-    ]
-    cn = len(clean_trades)
-    c_pnls = [float(t.get("pnl", 0.0)) for t in clean_trades]
-    c_wins = [t for t in clean_trades if float(t.get("pnl", 0.0)) > 0]
-    c_losses = [t for t in clean_trades if float(t.get("pnl", 0.0)) <= 0]
-    c_net = round(sum(c_pnls), 2)
-    c_gw = sum(float(t.get("pnl", 0.0)) for t in c_wins)
-    c_gl = abs(sum(float(t.get("pnl", 0.0)) for t in c_losses))
-    clean_filled = max(0, filled - lookahead_fill_count)
-    clean_pf = round(c_gw / c_gl, 2) if c_gl > 0 else (99.0 if c_gw > 0 else 0.0)
-
-    # Item #18: Exact fee rounding transparency
-    fee_r_closed = round(fee_in_closed, 2)
-    fee_r_open = round(fee_in_open, 2)
-    fee_r_total = round(total_fee_in, 2)
-    fee_rounding_diff = abs((fee_r_closed + fee_r_open) - fee_r_total) >= 0.005
-
-    # P1 #9: Smooth delayed-exit single-point MTM spikes on display copy
+    # Smooth single-point delayed MTM spikes on display copies independently
     state_copy = dict(sim_state)
-    state_copy["recent_events"] = _normalize_sim6_events(sim_state, s6_limit_trades)
     if "last_updated_epoch" not in state_copy:
         state_copy["last_updated_epoch"] = _parse_cst_epoch(sim_state.get("last_updated", "")) or 0
-    s6_copy = dict(s6)
-    smoothed_c6, smoothed_cnt = _smooth_delayed_equity_spikes(list(s6.get("equity_curve") or []))
-    s6_copy["equity_curve"] = smoothed_c6
-    state_copy["sim6"] = s6_copy
 
-    metrics = {
-        "orders_placed": placed,
-        "orders_filled": filled,
-        "orders_expired": expired,
-        "fill_rate_pct": fill_rate,
-        "expired_rate_pct": expired_rate,
-        "filled_progress_pct": filled_progress_pct,
-        "lookahead_fill_count": lookahead_fill_count,
-        "lookahead_closed_count": len(lookahead_closed_keys),
-        "clean_orders_filled": clean_filled,
-        "clean_filled_progress_pct": round(min(100.0, clean_filled / 30.0 * 100.0), 1),
-        "clean_closed_sample": cn,
-        "clean_wins": len(c_wins),
-        "clean_losses": len(c_losses),
-        "clean_win_rate_pct": round(len(c_wins) / cn * 100.0, 1) if cn > 0 else 0.0,
-        "clean_net_pnl": c_net,
-        "clean_expectancy_u": round(c_net / cn, 2) if cn > 0 else 0.0,
-        "clean_pf": clean_pf,
-        "pending_now": len(s6.get("pending_orders", [])),
-        "open_now": len(s6.get("positions", {})),
-        "closed_sample": n,
-        "wins": len(wins),
-        "losses": len(losses),
-        "win_rate_pct": wr,
-        "net_pnl": net_pnl,
-        "expectancy_u": exp_u,
-        "ci95_low": ci95_low,
-        "ci95_high": ci95_high,
-        "rr_ratio": rr,
-        "profit_factor": pf,
-        "init_eq": init_eq,
-        "cash": round(cash, 2),
-        "open_upnl": open_upnl,
-        "mtm_eq": mtm_eq,
-        "fee_in_closed": fee_r_closed,
-        "fee_in_open": fee_r_open,
-        "total_fee_in": fee_r_total,
-        "fee_in_closed_exact": round(fee_in_closed, 4),
-        "fee_in_open_exact": round(fee_in_open, 4),
-        "total_fee_in_exact": round(total_fee_in, 4),
-        "fee_rounding_diff": fee_rounding_diff,
-        "reconcile_diff": reconcile_diff,
-        "smoothed_spikes": smoothed_cnt,
-        "breakeven_wr_pct": 58.6,
-        "target_trades": 30,
-        "deadline_cst": "2027-01-04",
-    }
+    s15_copy = dict(sim_state["sim6_15m"])
+    sm15, sm15_cnt = _smooth_delayed_equity_spikes(list(s15_copy.get("equity_curve") or []))
+    s15_copy["equity_curve"] = sm15
+    metrics_15m["smoothed_spikes"] = sm15_cnt
+    state_copy["sim6_15m"] = s15_copy
+
+    s1_copy = dict(sim_state["sim6_1m"])
+    sm1, sm1_cnt = _smooth_delayed_equity_spikes(list(s1_copy.get("equity_curve") or []))
+    s1_copy["equity_curve"] = sm1
+    metrics_1m["smoothed_spikes"] = sm1_cnt
+    state_copy["sim6_1m"] = s1_copy
+
+    # Newest-first auditable signal alignment ledger
+    alignment = list(sim_state.get("signal_ledger") or [])
+    alignment.sort(key=lambda r: int(r.get("signal_epoch") or _parse_cst_epoch(r.get("signal_time", "")) or 0), reverse=True)
 
     return {
         "available": True,
+        "ledger_version": sim_state.get("ledger_version", LEDGER_VERSION),
         "state": state_copy,
-        "metrics": metrics,
-        "trades": all_trades[-120:][::-1],
+        "metrics_15m": metrics_15m,
+        "metrics_1m": metrics_1m,
+        "trades": all_trades[-240:][::-1],
+        "trades_15m": trades_15m[::-1],
+        "trades_1m": trades_1m[::-1],
+        "trades_sim4": trades_sim4[::-1],
         "signal_alignment": alignment,
-        "breakdowns": _compute_breakdowns(s6_limit_trades),
+        "breakdowns_15m": _compute_breakdowns(trades_15m),
+        "breakdowns_1m": _compute_breakdowns(trades_1m),
         "param_changelog": list(sim_state.get("param_changelog") or []),
+        "pool_snapshot": list(sim_state.get("pool_snapshot") or []),
+        "pool_snapshot_meta": list(sim_state.get("pool_snapshot_meta") or []),
+        "pool_snapshot_time": sim_state.get("pool_snapshot_time", ""),
+        "legacy_v36": legacy_v36,
     }
 
 
@@ -850,6 +865,17 @@ _WEB_CONSOLE_TEMPLATE = r"""<!DOCTYPE html>
   }
   .card-hi { border-color: rgba(59,130,246,.55); background: linear-gradient(180deg, rgba(37,99,235,.08), var(--panel)); }
   .card-amber { border-color: rgba(245,158,11,.45); background: linear-gradient(180deg, rgba(245,158,11,.07), var(--panel)); }
+  .card-green { border-color: rgba(16,185,129,.45); background: linear-gradient(180deg, rgba(16,185,129,.07), var(--panel)); }
+  .pool-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pool-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px;
+    background: var(--panel-2); border: 1px solid var(--border); font-size: 11.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .pool-chip.is-major { border-color: rgba(59,130,246,.45); color: #bfdbfe; }
+  .pool-chip.is-wild { border-color: rgba(245,158,11,.45); color: #fde68a; }
+  .pool-chip.is-extra { border-color: rgba(168,85,247,.45); color: #e9d5ff; }
+  .legacy-box { border: 1px dashed rgba(148,163,184,.4); background: rgba(15,23,42,.65); border-radius: 12px; padding: 13px; margin-top: 14px; }
   .card-title { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
   .big { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1.2; }
   .sub { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
@@ -1054,7 +1080,7 @@ _WEB_CONSOLE_TEMPLATE = r"""<!DOCTYPE html>
         📊 Paper #6 量化与行情情报终端
         <span class="pill pill-snap">📸 15分钟快照 · 非实时</span>
         <span class="pill">1号路 #46C</span>
-        <span class="pill pill-amber">2号路 Muse #6</span>
+        <span class="pill pill-amber">2号路 Muse #6 v3.7</span>
       </div>
       <div class="meta" id="metaLine">加载中...</div>
     </div>
@@ -1097,7 +1123,8 @@ _WEB_CONSOLE_TEMPLATE = r"""<!DOCTYPE html>
           <button class="fbtn" onclick="renderEquityChart('live_cand', this)">实盘候选 币+美 ($2,800)</button>
           <button class="fbtn" onclick="renderEquityChart('crypto', this)">币安日线 ($1,400)</button>
           <button class="fbtn" onclick="renderEquityChart('us', this)">美股日线 ($1,400)</button>
-          <button class="fbtn" onclick="renderEquityChart('sim6', this)">Muse #6 曲线 ($1,400)</button>
+          <button class="fbtn" onclick="renderEquityChart('sim6_15m', this)">Muse #6 15m主 ($1,400)</button>
+          <button class="fbtn" onclick="renderEquityChart('sim6_1m', this)">Muse #6 1m审计 ($1,400)</button>
         </div>
       </div>
       <div class="chart-box" id="eqChart"></div>
@@ -1256,7 +1283,8 @@ _WEB_CONSOLE_TEMPLATE = r"""<!DOCTYPE html>
         <div class="filter-row">
           <button class="fbtn active" onclick="setReviewFilter('all', this)">全部</button>
           <button class="fbtn" onclick="setReviewFilter('track1', this)">1号路·日线</button>
-          <button class="fbtn" onclick="setReviewFilter('sim6', this)">2号路·#6反向限价</button>
+          <button class="fbtn" onclick="setReviewFilter('sim6_15m', this)">2号路·#6(15m主)</button>
+          <button class="fbtn" onclick="setReviewFilter('sim6_1m', this)">2号路·#6(1m审计)</button>
           <button class="fbtn" onclick="setReviewFilter('sim4', this)">2号路·#4信号源</button>
         </div>
       </div>
@@ -1333,6 +1361,9 @@ const MANUAL_KEY = 'paper6_stage1_manual_ledger_v1';
 let currentRadarMarket = 'all';
 let showAnomalies = false;
 let currentReviewFilter = 'all';
+let currentAlignFilter = 'all';
+let currentBdBook = '15m';
+let showLegacyV36Trades = false;
 let currentEqSeries = 'total';
 let lastCalcPlan = null;
 
@@ -1485,7 +1516,7 @@ function renderHeaderAndAlerts() {
   const t2Tag = t2Age != null && t2Age > 20 ? `⚠️ ${t2Age}m前` : (t2Age != null ? `${t2Age}m前` : '');
 
   const simInfo = SIM.available && SIM.state
-    ? ` ｜ 2号路 Muse #6 #${SIM.state.cycles} (${SIM.state.last_updated}${t2Tag ? ' · ' + t2Tag : ''})`
+    ? ` ｜ 2号路 Muse #6 ${esc(SIM.ledger_version || 'v3.7')} #${SIM.state.cycles} (${SIM.state.last_updated}${t2Tag ? ' · ' + t2Tag : ''})`
     : '';
   const intelInfo = INTEL.available && INTEL.updated_at ? ` ｜ 情报 ${INTEL.updated_at}` : '';
   document.getElementById('metaLine').textContent =
@@ -1500,21 +1531,21 @@ function renderHeaderAndAlerts() {
   });
   if (SIM.available && SIM.state) {
     if (SIM.state.sim4 && SIM.state.sim4.halted_day) {
-      alerts.push({ cls: 'alert-red', text: '🚨 2号路 #4 信号源触发日亏 -3% 熔断，今日已暂停产生新信号。' });
+      alerts.push({ cls: 'alert-red', text: '🚨 2号路 #4 信号源触发日亏 -3% 熔断：#4 已暂停自身开仓，继续以 signal_only_熔断 模式扫描并向 #6 推送反向限价单。' });
     }
-    if (SIM.metrics && SIM.metrics.lookahead_fill_count > 0) {
-      alerts.push({ cls: 'alert-amber', text: `⚠️ 前视偏差提示：检测到 ${SIM.metrics.lookahead_fill_count} 笔修复前历史回填成交（成交时间早于信号），已单独隔离并从「洁净样本进度 ${SIM.metrics.clean_orders_filled}/30」中剔除。` });
+    if (SIM.metrics_1m && SIM.metrics_1m.lookahead_violations > 0) {
+      alerts.push({ cls: 'alert-red', text: `🚨 审计告警：v3.7-audit-1m 检测到 ${SIM.metrics_1m.lookahead_violations} 笔时间顺序异常，请立即核查。` });
     }
     if (t2Age != null && t2Age > 35) {
       alerts.push({ cls: 'alert-amber', text: `⚠️ 数据滞后告警：2号路 Muse #6 已超过 ${t2Age} 分钟未更新（连续≥2轮滞后），请检查 GitHub Actions。` });
     } else if (t2Age != null && t2Age > 20) {
       alerts.push({ cls: 'alert-amber', text: `⚠️ 数据滞后告警：2号路快照距今 ${t2Age} 分钟（>20m 阈值），与 TradingView 实时价存在时间差。` });
     }
-    const lastEvs = (SIM.state.recent_events || []).slice(-3);
+    const lastEvs = (SIM.state.recent_events || []).slice(-4);
     const lastTs = String(SIM.state.last_updated || '').slice(0, 16);
-    const freshAction = lastEvs.find(e => (e.includes('#6 限价成交') || e.includes('#6 平仓')) && e.includes(lastTs));
+    const freshAction = lastEvs.find(e => (e.includes('成交') || e.includes('平仓')) && e.includes(lastTs));
     if (freshAction) {
-      alerts.push({ cls: 'alert-blue', text: `⚡ 本轮新成交/平仓：${freshAction}` });
+      alerts.push({ cls: 'alert-blue', text: `⚡ 本轮新动作：${freshAction}` });
     }
   }
   if (t1Age != null && t1Age > 130) {
@@ -1695,9 +1726,9 @@ function renderEquityChart(seriesKey, btn) {
   let pts = [];
   let base = 4200;
 
-  if (currentEqSeries === 'sim6') {
+  if (currentEqSeries === 'sim6_15m' || currentEqSeries === 'sim6_1m') {
     base = 1400;
-    const raw = (SIM.available && SIM.state && SIM.state.sim6 && SIM.state.sim6.equity_curve) || [];
+    const raw = (SIM.available && SIM.state && SIM.state[currentEqSeries] && SIM.state[currentEqSeries].equity_curve) || [];
     pts = raw.map(p => ({ ts: p.ts + ' CST', v: Number(p.eq) }));
   } else {
     const hist = D.equity_history || [];
@@ -1743,7 +1774,7 @@ function renderEquityChart(seriesKey, btn) {
 }
 
 // =============================================================================
-// TAB 2: Track 2 Muse #6 Counter-Limit Benchmark (P0 #3, #4, P1 #7-10, P2 #11-12, #16, P3 #17)
+// TAB 2: Track 2 Muse #4/#6 v3.7 Dual-Book Aligned Console
 // =============================================================================
 function loadMuseCompareMap() {
   try { return JSON.parse(localStorage.getItem(MUSE_COMPARE_KEY) || '{}'); } catch (e) { return {}; }
@@ -1764,7 +1795,7 @@ function editMuseRow(sigId) {
     saveMuseCompareMap(mp);
     return;
   }
-  const pnlStr = prompt('输入 Muse 侧盈亏 (USD，例如 +3.62 或 -2.56，未平仓留空)：', cur.pnl != null ? String(cur.pnl) : '');
+  const pnlStr = prompt('输入 Muse 侧净盈亏 (USD，扣双边费后，如 +3.50 或 -5.25，未平仓留空)：', cur.pnl != null ? String(cur.pnl) : '');
   const pnl = (pnlStr && pnlStr.trim() !== '' && !isNaN(parseFloat(pnlStr))) ? parseFloat(pnlStr) : null;
   mp[sigId] = { status: status.trim(), pnl };
   saveMuseCompareMap(mp);
@@ -1813,52 +1844,79 @@ function importMuseCsv(input) {
   reader.readAsText(file, 'utf-8');
 }
 
+function setAlignFilter(f, btn) {
+  currentAlignFilter = f;
+  if (btn) {
+    btn.parentElement.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  renderSignalAlignmentTable();
+}
+
+function setBdBook(bk, btn) {
+  currentBdBook = bk;
+  if (btn) {
+    btn.parentElement.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  renderTrack2Breakdowns();
+}
+
+function toggleLegacyTrades() {
+  showLegacyV36Trades = !showLegacyV36Trades;
+  const el = document.getElementById('legacyV36TradesWrap');
+  const btn = document.getElementById('legacyToggleBtn');
+  if (el) el.classList.toggle('hidden', !showLegacyV36Trades);
+  if (btn) btn.textContent = showLegacyV36Trades ? '收起历史明细' : '展开全部 v3.6 历史交易';
+}
+
 function renderDualEquityChart() {
   const box = document.getElementById('simDualEqChart');
   const ddBox = document.getElementById('simDrawdownChart');
   if (!box || !ddBox || !SIM.available || !SIM.state) return;
 
   const c4 = (SIM.state.sim4 && SIM.state.sim4.equity_curve) || [];
-  const c6 = (SIM.state.sim6 && SIM.state.sim6.equity_curve) || [];
-  const n = Math.min(c4.length, c6.length);
-  if (n < 2) {
-    box.innerHTML = '<div style="color:var(--muted);text-align:center;padding-top:80px;">双线采样点不足 2 个，待下轮更新自动绘制。</div>';
+  const c15 = (SIM.state.sim6_15m && SIM.state.sim6_15m.equity_curve) || [];
+  const c1 = (SIM.state.sim6_1m && SIM.state.sim6_1m.equity_curve) || [];
+  const n = Math.min(c4.length, c15.length, c1.length);
+  if (n < 1) {
+    box.innerHTML = '<div style="color:var(--muted);text-align:center;padding-top:80px;">v3.7 双账本刚刚启用，待下一轮 15 分钟采样后绘制三线净值。</div>';
     ddBox.innerHTML = '';
     return;
   }
 
-  // Prepend shared $1400 starting anchor (P1 #9: smoothed spikes + $1,400 anchored Y-axis)
+  // Always prepend shared $1,400 starting anchor so even 1 live cycle renders cleanly
   const pts4 = [{ ts: '起点', v: 1400 }, ...c4.slice(-n).map(p => ({ ts: p.ts, v: Number(p.eq) }))];
-  const pts6 = [{ ts: '起点', v: 1400 }, ...c6.slice(-n).map(p => ({ ts: p.ts, v: Number(p.eq) }))];
-  const W = 940, H = 215, padL = 62, padR = 18, padT = 22, padB = 28;
-  const allVals = [...pts4.map(p => p.v), ...pts6.map(p => p.v), 1390, 1410];
+  const pts15 = [{ ts: '起点', v: 1400 }, ...c15.slice(-n).map(p => ({ ts: p.ts, v: Number(p.eq) }))];
+  const pts1 = [{ ts: '起点', v: 1400 }, ...c1.slice(-n).map(p => ({ ts: p.ts, v: Number(p.eq) }))];
+  const W = 940, H = 215, padL = 62, padR = 18, padT = 24, padB = 28;
+  const allVals = [...pts4.map(p => p.v), ...pts15.map(p => p.v), ...pts1.map(p => p.v), 1395, 1405];
   const minV = Math.min(...allVals), maxV = Math.max(...allVals);
   const span = Math.max(1, maxV - minV);
-  const x = i => padL + (i / (pts6.length - 1)) * (W - padL - padR);
+  const x = i => padL + (i / Math.max(1, pts15.length - 1)) * (W - padL - padR);
   const y = v => padT + (1 - (v - minV) / span) * (H - padT - padB);
 
-  const p4 = pts4.map((p, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ');
-  const p6 = pts6.map((p, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ');
-  const last4 = pts4[pts4.length - 1], last6 = pts6[pts6.length - 1];
-  const smNote = (SIM.metrics && SIM.metrics.smoothed_spikes > 0)
-    ? ` · 已平滑 ${SIM.metrics.smoothed_spikes} 处延迟平仓估值尖刺` : '';
+  const mkPath = arr => arr.map((p, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ');
+  const last4 = pts4[pts4.length - 1], last15 = pts15[pts15.length - 1], last1 = pts1[pts1.length - 1];
 
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:100%;">
     <line x1="${padL}" y1="${y(1400).toFixed(1)}" x2="${W - padR}" y2="${y(1400).toFixed(1)}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 4"/>
-    <text x="${W - padR - 72}" y="${Math.max(16, y(1400) - 5).toFixed(1)}" fill="#94a3b8" font-size="10.5">基线 $1,400</text>
-    <path d="${p4}" fill="none" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6 4"/>
-    <path d="${p6}" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linejoin="round"/>
-    <circle cx="${x(pts4.length - 1).toFixed(1)}" cy="${y(last4.v).toFixed(1)}" r="3.5" fill="#3b82f6"/>
-    <circle cx="${x(pts6.length - 1).toFixed(1)}" cy="${y(last6.v).toFixed(1)}" r="4" fill="#f59e0b"/>
-    <text x="${padL}" y="13" fill="#f59e0b" font-size="11" font-weight="700">● #6 反向限价 $${last6.v.toFixed(2)}${smNote}</text>
-    <text x="${padL + 340}" y="13" fill="#60a5fa" font-size="11" font-weight="700">--- #4 信号源 $${last4.v.toFixed(2)}</text>
+    <text x="${W - padR - 72}" y="${Math.max(18, y(1400) - 5).toFixed(1)}" fill="#94a3b8" font-size="10.5">基线 $1,400</text>
+    <path d="${mkPath(pts4)}" fill="none" stroke="#3b82f6" stroke-width="1.9" stroke-dasharray="6 4"/>
+    <path d="${mkPath(pts15)}" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="${mkPath(pts1)}" fill="none" stroke="#10b981" stroke-width="2.4" stroke-linejoin="round"/>
+    <circle cx="${x(pts4.length - 1).toFixed(1)}" cy="${y(last4.v).toFixed(1)}" r="3.2" fill="#3b82f6"/>
+    <circle cx="${x(pts15.length - 1).toFixed(1)}" cy="${y(last15.v).toFixed(1)}" r="3.8" fill="#f59e0b"/>
+    <circle cx="${x(pts1.length - 1).toFixed(1)}" cy="${y(last1.v).toFixed(1)}" r="3.8" fill="#10b981"/>
+    <text x="${padL}" y="14" fill="#f59e0b" font-size="11" font-weight="700">● 15m主账本 $${last15.v.toFixed(2)}</text>
+    <text x="${padL + 175}" y="14" fill="#10b981" font-size="11" font-weight="700">● 1m审计账本 $${last1.v.toFixed(2)}</text>
+    <text x="${padL + 355}" y="14" fill="#60a5fa" font-size="11" font-weight="700">--- #4信号源 $${last4.v.toFixed(2)}</text>
     <text x="6" y="${padT + 6}" fill="#94a3b8" font-size="11">$${maxV.toFixed(1)}</text>
     <text x="6" y="${H - padB}" fill="#94a3b8" font-size="11">$${minV.toFixed(1)}</text>
-    <text x="${padL}" y="${H - 6}" fill="#94a3b8" font-size="11">${esc(pts6[1].ts)} CST</text>
-    <text x="${W - padR - 140}" y="${H - 6}" fill="#94a3b8" font-size="11">${esc(last6.ts)} CST</text>
+    <text x="${padL}" y="${H - 6}" fill="#94a3b8" font-size="11">v3.7 起点</text>
+    <text x="${W - padR - 140}" y="${H - 6}" fill="#94a3b8" font-size="11">${esc(last15.ts)} CST</text>
   </svg>`;
 
-  // Drawdown curve %
   const calcDd = arr => {
     let peak = arr[0].v;
     return arr.map(p => {
@@ -1866,215 +1924,321 @@ function renderDualEquityChart() {
       return { ts: p.ts, dd: peak > 0 ? (p.v - peak) / peak * 100 : 0 };
     });
   };
-  const dd4 = calcDd(pts4), dd6 = calcDd(pts6);
-  const minDd = Math.min(-0.5, ...dd4.map(d => d.dd), ...dd6.map(d => d.dd));
+  const dd4 = calcDd(pts4), dd15 = calcDd(pts15), dd1 = calcDd(pts1);
+  const minDd = Math.min(-0.5, ...dd4.map(d => d.dd), ...dd15.map(d => d.dd), ...dd1.map(d => d.dd));
   const H2 = 112, padT2 = 16, padB2 = 22;
   const yd = v => padT2 + (1 - (v - minDd) / Math.max(0.5, 0 - minDd)) * (H2 - padT2 - padB2);
-  const d4p = dd4.map((d, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + yd(d.dd).toFixed(1)).join(' ');
-  const d6p = dd6.map((d, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + yd(d.dd).toFixed(1)).join(' ');
+  const mkDd = arr => arr.map((d, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + yd(d.dd).toFixed(1)).join(' ');
 
   ddBox.innerHTML = `<svg viewBox="0 0 ${W} ${H2}" style="width:100%;height:100%;">
     <line x1="${padL}" y1="${yd(0).toFixed(1)}" x2="${W - padR}" y2="${yd(0).toFixed(1)}" stroke="#334155"/>
-    <path d="${d4p}" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-dasharray="5 4"/>
-    <path d="${d6p}" fill="none" stroke="#ef4444" stroke-width="2" stroke-linejoin="round"/>
-    <text x="${padL}" y="11" fill="#fca5a5" font-size="11" font-weight="600">回撤曲线 (%) — #6 最大回撤 ${Math.min(...dd6.map(d => d.dd)).toFixed(2)}% ｜ #4 最大回撤 ${Math.min(...dd4.map(d => d.dd)).toFixed(2)}%</text>
+    <path d="${mkDd(dd4)}" fill="none" stroke="#3b82f6" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <path d="${mkDd(dd15)}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/>
+    <path d="${mkDd(dd1)}" fill="none" stroke="#10b981" stroke-width="1.9" stroke-linejoin="round"/>
+    <text x="${padL}" y="11" fill="#cbd5e1" font-size="11" font-weight="600">账户回撤 (%) — 15m主 ${Math.min(...dd15.map(d => d.dd)).toFixed(2)}% ｜ 1m审 ${Math.min(...dd1.map(d => d.dd)).toFixed(2)}% ｜ #4 ${Math.min(...dd4.map(d => d.dd)).toFixed(2)}%</text>
     <text x="8" y="${padT2 + 6}" fill="#94a3b8" font-size="10.5">0.0%</text>
     <text x="8" y="${H2 - padB2}" fill="#94a3b8" font-size="10.5">${minDd.toFixed(1)}%</text>
   </svg>`;
 }
 
+function fmtBookCell(bk, isStrict1m) {
+  if (!bk) return '<span class="meta">-</span>';
+  const st = bk.fill_status || 'pending';
+  if (st === 'skipped_duplicate') {
+    return `<span class="badge b-purple">去重跳过</span><div class="meta">${esc(bk.skip_reason || '同币已存在')}</div>`;
+  }
+  if (st === 'expired') {
+    return `<span class="badge b-gray">已过期</span><div class="meta">30m未触价</div>`;
+  }
+  if (st === 'pending') {
+    return `<span class="badge b-blue">挂单中</span>`;
+  }
+  const dMin = bk.fill_minus_signal_min;
+  let dHtml = '-';
+  if (dMin != null) {
+    if (dMin < 0 && isStrict1m) dHtml = `<span class="badge b-red">${dMin}m ⚠️违规</span>`;
+    else if (dMin < 0) dHtml = `<span class="badge b-amber">${dMin}m (15m重叠)</span>`;
+    else dHtml = `<span class="badge b-green">+${dMin}m</span>`;
+  }
+  const fillTs = bk.filled_at ? esc(String(bk.filled_at).slice(5, 16)) : '-';
+  if (bk.is_closed) {
+    const net = Number(bk.net_pnl_after_all_fees || 0);
+    const exTs = bk.exit_at ? esc(String(bk.exit_at).slice(5, 16)) : '-';
+    const exCls = bk.exit_reason === 'TP' ? 'b-green' : 'b-red';
+    return `<div><span class="badge ${exCls}">${esc(bk.exit_reason || '平仓')}</span> <b class="mono ${net >= 0 ? 'pos' : 'neg'}">${fmtMoney(net)}</b> ${dHtml}</div>
+      <div class="meta mono">成 ${fillTs} → 平 ${exTs}</div>`;
+  }
+  return `<div><span class="badge b-amber">持仓中</span> ${dHtml}</div><div class="meta mono">成 ${fillTs}</div>`;
+}
+
 function renderSignalAlignmentTable() {
   const body = document.getElementById('alignBody');
   if (!body) return;
-  const rows = SIM.signal_alignment || [];
+  let rows = (SIM.signal_alignment || []).slice();
   const mp = loadMuseCompareMap();
 
-  const statusLabel = st => {
-    if (st === 'CLOSED') return '<span class="badge b-green">已平仓</span>';
-    if (st === 'FILLED') return '<span class="badge b-amber">已成交(持仓)</span>';
-    if (st === 'EXPIRED') return '<span class="badge b-gray">已过期</span>';
-    return '<span class="badge b-blue">挂单中</span>';
-  };
+  if (currentAlignFilter === 'signal_only') {
+    rows = rows.filter(r => String(r.mode || '').startsWith('signal_only'));
+  } else if (currentAlignFilter === 'skipped_dup') {
+    rows = rows.filter(r => (r.book_15m && r.book_15m.fill_status === 'skipped_duplicate') || (r.book_1m && r.book_1m.fill_status === 'skipped_duplicate'));
+  } else if (currentAlignFilter === 'expired') {
+    rows = rows.filter(r => (r.book_15m && r.book_15m.fill_status === 'expired') || (r.book_1m && r.book_1m.fill_status === 'expired'));
+  } else if (currentAlignFilter === 'diverge') {
+    rows = rows.filter(r => {
+      const b15 = r.book_15m || {}, b1 = r.book_1m || {};
+      return b15.fill_status !== b1.fill_status || b15.exit_reason !== b1.exit_reason;
+    });
+  }
 
-  const normMuseStat = s => {
-    const t = String(s || '').trim();
-    if (t.includes('成') || t.includes('平') || t.includes('持')) return 'FILLED';
-    if (t.includes('过') || t.includes('跳')) return 'EXPIRED';
-    return t.toUpperCase();
+  const modeBadge = m => {
+    if (!m || m === 'normal') return '<span class="badge b-blue">normal</span>';
+    return `<span class="badge b-amber">${esc(m)}</span>`;
   };
 
   body.innerHTML = rows.length ? rows.map(r => {
     const m = mp[r.signal_id];
-    const ourBucket = (r.status === 'CLOSED' || r.status === 'FILLED') ? 'FILLED' : r.status;
-    let diff = false;
-    let cmpBadge = '<span class="meta">待填</span>';
-    if (m && m.status) {
-      const mBucket = normMuseStat(m.status);
-      const stMismatch = (ourBucket !== mBucket && mBucket !== '');
-      const pnlMismatch = (m.pnl != null && r.pnl != null && Math.abs(Number(m.pnl) - Number(r.pnl)) > 0.35);
-      diff = stMismatch || pnlMismatch;
-      cmpBadge = diff
-        ? `<span class="badge b-red">⚠️ 差异${stMismatch ? '(状态)' : '(盈亏)'}</span>`
-        : '<span class="badge b-green">✅ 一致</span>';
-    }
+    const b15 = r.book_15m || {};
+    const b1 = r.book_1m || {};
+    const diverge = b15.fill_status !== b1.fill_status || (b15.is_closed && b1.is_closed && b15.exit_reason !== b1.exit_reason);
+    const tpSl15 = (b15.tp != null && b15.sl != null) ? `${fmtPx(b15.tp)} / ${fmtPx(b15.sl)}` : ((b1.tp != null && b1.sl != null) ? `${fmtPx(b1.tp)} / ${fmtPx(b1.sl)}` : '-');
     const museTxt = m && m.status
       ? `<span>${esc(m.status)}${m.pnl != null ? ' ' + fmtMoney(m.pnl) : ''}</span>`
       : '<span class="meta">点击录入</span>';
-    const tpSl = (r.tp != null && r.sl != null) ? `${fmtPx(r.tp)} / ${fmtPx(r.sl)}` : '-';
-    const pnlCls = r.pnl != null ? (Number(r.pnl) >= 0 ? 'pos' : 'neg') : '';
-    const dMin = r.fill_minus_signal_min;
-    const isLa = Boolean(r.lookahead_flag) || (dMin != null && dMin < 0);
-    const deltaHtml = dMin == null
-      ? '<span class="meta">-</span>'
-      : (isLa
-        ? `<span class="badge b-red">${dMin}m ⚠️前视</span>`
-        : `<span class="badge b-green">+${dMin}m</span>`);
+    let cmpBadge = '<span class="meta">待填</span>';
+    if (m && m.status) {
+      const t = String(m.status);
+      const mFilled = t.includes('成') || t.includes('平') || t.includes('持');
+      const b15Filled = b15.fill_status === 'filled';
+      const stDiff = (t.includes('过') && b15Filled) || (mFilled && b15.fill_status === 'expired');
+      const pnlDiff = (m.pnl != null && b15.net_pnl_after_all_fees != null && Math.abs(Number(m.pnl) - Number(b15.net_pnl_after_all_fees)) > 0.35);
+      cmpBadge = (stDiff || pnlDiff)
+        ? `<span class="badge b-red">⚠️ 差异${stDiff ? '(状态)' : '(净盈亏)'}</span>`
+        : '<span class="badge b-green">✅ 一致</span>';
+    }
+    const shortSid = String(r.signal_id || '').length > 18 ? String(r.signal_id).slice(-14) : String(r.signal_id || '-');
 
-    return `<tr class="${(diff || isLa) ? 'row-diff' : ''}">
-      <td class="mono"><span class="sym-link" onclick="openChart('${esc(r.symbol)}')">${esc(r.symbol)}</span></td>
+    return `<tr class="${diverge ? 'row-diff' : ''}">
+      <td class="mono" title="${esc(r.signal_id || '')}">${esc(shortSid)}</td>
       <td class="mono">${esc(String(r.signal_time || '').slice(5, 16))}</td>
+      <td class="mono"><span class="sym-link" onclick="openChart('${esc(r.symbol)}')">${esc(r.symbol)}</span></td>
       <td><span class="badge ${r.sim4_side === 'LONG' ? 'b-green' : 'b-red'}">${esc(r.sim4_side)}</span> <span class="mono">${fmtPx(r.sim4_entry)}</span></td>
+      <td>${modeBadge(r.mode)}</td>
       <td class="mono">${esc(r.sim6_side)} @ ${fmtPx(r.sim6_limit)}</td>
-      <td>${statusLabel(r.status)}</td>
-      <td class="mono">${r.fill_time ? esc(String(r.fill_time).slice(5, 16)) : '-'}</td>
-      <td>${deltaHtml}</td>
-      <td class="mono">${r.fill_price != null ? fmtPx(r.fill_price) : '-'}</td>
-      <td class="mono">${tpSl}</td>
-      <td class="mono">${r.close_time ? esc(String(r.close_time).slice(5, 16)) : '-'}</td>
-      <td class="mono ${pnlCls}"><b>${r.pnl != null ? fmtMoney(r.pnl) : '-'}</b></td>
+      <td>${fmtBookCell(b15, false)}</td>
+      <td>${fmtBookCell(b1, true)}</td>
+      <td class="mono">${tpSl15}</td>
       <td style="cursor:pointer;" onclick="editMuseRow('${esc(r.signal_id)}')" title="点击编辑 Muse 侧结果">${museTxt}</td>
       <td>${cmpBadge}</td>
     </tr>`;
-  }).join('') : '<tr><td colspan="13" style="color:var(--muted);text-align:center;padding:18px;">暂无 #4 信号记录</td></tr>';
+  }).join('') : '<tr><td colspan="11" style="color:var(--muted);text-align:center;padding:18px;">当前筛选下暂无 #4 信号记录（v3.7 启用后每 15 分钟自动采集）</td></tr>';
 }
 
 function exportAlignmentCSV() {
   const rows = SIM.signal_alignment || [];
   const mp = loadMuseCompareMap();
-  const header = ['signal_time,symbol,sim4_side,sim4_entry,sim6_side,sim6_limit,status,fill_time,fill_minus_signal_min,fill_price,tp,sl,close_time,exit_price,exit_reason,pnl,fee_in,fee_out,muse_status,muse_pnl'];
+  const header = ['signal_id,signal_time,symbol,sim4_side,sim4_entry,mode,tier,is_extra,chg_1h_pct,chg_15m_pct,btc_4h_pct,corr_48h,cost_ratio,sim6_side,sim6_limit,placed_at,expires_at,fill_model,fill_status,skip_reason,filled_at,fill_minus_signal_min,tp,sl,exit_at,exit_price,exit_reason,fee_in,fee_out,gross_pnl,pnl_after_exit_fee,net_pnl_after_all_fees,muse_status,muse_pnl'];
   rows.forEach(r => {
     const m = mp[r.signal_id] || {};
-    header.push([
-      r.signal_time, r.symbol, r.sim4_side, r.sim4_entry, r.sim6_side, r.sim6_limit,
-      r.status, r.fill_time || '', r.fill_minus_signal_min ?? '', r.fill_price ?? '', r.tp ?? '', r.sl ?? '',
-      r.close_time || '', r.exit_price ?? '', r.exit_reason || '', r.pnl ?? '',
-      r.fee_in ?? '', r.fee_out ?? '', m.status || '', m.pnl ?? ''
-    ].join(','));
+    [['15m_touch', r.book_15m || {}], ['strict_1m', r.book_1m || {}]].forEach(([fm, b]) => {
+      header.push([
+        r.signal_id, r.signal_time, r.symbol, r.sim4_side, r.sim4_entry, r.mode || 'normal',
+        r.tier || '', r.is_extra ? '1' : '0', r.chg_1h_pct ?? '', r.chg_15m_pct ?? '',
+        r.btc_4h_pct ?? '', r.corr_48h ?? '', r.cost_ratio ?? '',
+        r.sim6_side, r.sim6_limit, r.placed_at || r.signal_time, r.expires_at || '',
+        fm, b.fill_status || '', (b.skip_reason || '').replace(/,/g, ' '), b.filled_at || '',
+        b.fill_minus_signal_min ?? '', b.tp ?? '', b.sl ?? '', b.exit_at || '', b.exit_price ?? '',
+        b.exit_reason || '', b.fee_in ?? '', b.fee_out ?? '', b.gross_pnl ?? '',
+        b.pnl_after_exit_fee ?? '', b.net_pnl_after_all_fees ?? '',
+        (m.status || '').replace(/,/g, ' '), m.pnl ?? ''
+      ].join(','));
+    });
   });
-  downloadFile('sim6_signal_alignment.csv', header.join('\n'), 'text/csv;charset=utf-8;');
+  downloadFile('sim6_v37_signal_alignment.csv', header.join('\n'), 'text/csv;charset=utf-8;');
 }
 
 function exportSim6RawJSON() {
   const bundle = {
     exported_at: new Date().toISOString(),
-    metrics: SIM.metrics,
+    ledger_version: SIM.ledger_version,
+    metrics_15m: SIM.metrics_15m,
+    metrics_1m: SIM.metrics_1m,
+    pool_snapshot_time: SIM.pool_snapshot_time,
+    pool_snapshot: SIM.pool_snapshot,
     signal_alignment: SIM.signal_alignment,
-    pending_orders: (SIM.state && SIM.state.sim6 && SIM.state.sim6.pending_orders) || [],
-    open_positions_sim6: (SIM.state && SIM.state.sim6 && SIM.state.sim6.positions) || {},
-    trades: SIM.trades || [],
+    pending_15m: (SIM.state && SIM.state.sim6_15m && SIM.state.sim6_15m.pending_orders) || [],
+    pending_1m: (SIM.state && SIM.state.sim6_1m && SIM.state.sim6_1m.pending_orders) || [],
+    positions_15m: (SIM.state && SIM.state.sim6_15m && SIM.state.sim6_15m.positions) || {},
+    positions_1m: (SIM.state && SIM.state.sim6_1m && SIM.state.sim6_1m.positions) || {},
+    positions_sim4: (SIM.state && SIM.state.sim4 && SIM.state.sim4.positions) || {},
+    trades_15m: SIM.trades_15m || [],
+    trades_1m: SIM.trades_1m || [],
+    trades_sim4: SIM.trades_sim4 || [],
+    legacy_v36: SIM.legacy_v36 || null,
     events: (SIM.state && SIM.state.recent_events) || [],
-    breakdowns: SIM.breakdowns,
   };
-  downloadFile('sim6_raw_snapshot.json', JSON.stringify(bundle, null, 2), 'application/json;charset=utf-8;');
+  downloadFile('sim6_v37_dual_book_snapshot.json', JSON.stringify(bundle, null, 2), 'application/json;charset=utf-8;');
 }
 
 function exportClosedTradesCSV() {
   const trs = SIM.trades || [];
   const t1 = D.trades || [];
-  const lines = ['book,closed_at,symbol,side,entry,exit,pnl,risk,r_multiple,hold_min,mfe_pct,mae_pct,reason'];
-  t1.forEach(t => lines.push(['track1_' + t.market, t.closed_at, t.symbol, t.side, t.entry_price, t.exit_price, t.net_pnl, t.planned_risk || '', t.r_multiple || '', '', '', '', t.exit_reason || ''].join(',')));
-  trs.forEach(t => lines.push([t.book, t.closed_at, t.symbol, t.side, t.entry, t.exit, t.pnl, t.risk || '', t.r_multiple ?? '', t.hold_min || '', t.mfe_pct ?? '', t.mae_pct ?? '', t.reason || ''].join(',')));
+  const lines = ['book,fill_model,closed_at,symbol,side,entry,exit,net_pnl_after_all_fees,fee_in,fee_out,risk,r_multiple,hold_min,mfe_pct,mae_pct,reason'];
+  t1.forEach(t => lines.push(['track1_' + t.market, 'daily', t.closed_at, t.symbol, t.side, t.entry_price, t.exit_price, t.net_pnl, '', '', t.planned_risk || '', t.r_multiple || '', '', '', '', t.exit_reason || ''].join(',')));
+  trs.forEach(t => lines.push([t.book, t.fill_model || '', t.closed_at, t.symbol, t.side, t.entry, t.exit, t.net_pnl_after_all_fees ?? t.pnl, t.fee_in ?? '', t.fee_out ?? '', t.risk || '', t.r_multiple ?? '', t.hold_min || '', t.mfe_pct ?? '', t.mae_pct ?? '', t.reason || ''].join(',')));
   downloadFile('dual_track_closed_trades.csv', lines.join('\n'), 'text/csv;charset=utf-8;');
 }
 
 function exportClosedTradesJSON() {
-  downloadFile('dual_track_closed_trades.json', JSON.stringify({ track1: D.trades || [], track2: SIM.trades || [] }, null, 2), 'application/json;charset=utf-8;');
+  downloadFile('dual_track_closed_trades.json', JSON.stringify({ track1: D.trades || [], track2_v37: SIM.trades || [], legacy_v36: (SIM.legacy_v36 && SIM.legacy_v36.trades) || [] }, null, 2), 'application/json;charset=utf-8;');
+}
+
+function renderTrack2Breakdowns() {
+  const host = document.getElementById('sim6BdGrid');
+  if (!host) return;
+  const bd = (currentBdBook === '1m' ? SIM.breakdowns_1m : SIM.breakdowns_15m) || { by_side: { LONG: {}, SHORT: {} }, by_symbol: [], hold_buckets: {}, mfe_mae: {} };
+  const lbl = currentBdBook === '1m' ? '1m 审计账本' : '15m 主账本';
+  host.innerHTML = `
+    <div class="card">
+      <div class="card-title"><span>🧭 多 / 空拆分（${lbl}）</span></div>
+      <div class="kv-row"><span><b>LONG</b> (${bd.by_side.LONG.n || 0}笔)</span><span class="mono">${bd.by_side.LONG.win_rate_pct || 0}% · <b class="${(bd.by_side.LONG.net_pnl || 0) >= 0 ? 'pos' : 'neg'}">${fmtMoney(bd.by_side.LONG.net_pnl || 0)}</b></span></div>
+      <div class="kv-row"><span><b>SHORT</b> (${bd.by_side.SHORT.n || 0}笔)</span><span class="mono">${bd.by_side.SHORT.win_rate_pct || 0}% · <b class="${(bd.by_side.SHORT.net_pnl || 0) >= 0 ? 'pos' : 'neg'}">${fmtMoney(bd.by_side.SHORT.net_pnl || 0)}</b></span></div>
+      <div class="meta" style="margin-top:6px;">多均 MFE +${bd.by_side.LONG.avg_mfe || 0}% / 空均 MFE +${bd.by_side.SHORT.avg_mfe || 0}%</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🎯 MFE / MAE 分布（${lbl}）</span></div>
+      <div class="kv-row"><span>最大有利 MFE</span><span class="mono">均 +${bd.mfe_mae.avg_mfe || 0}% · 中位 +${bd.mfe_mae.median_mfe || 0}%</span></div>
+      <div class="kv-row"><span>MAE（整根极值）</span><span class="mono">均 ${bd.mfe_mae.avg_mae || 0}% · 中位 ${bd.mfe_mae.median_mae || 0}%</span></div>
+      <div class="kv-row"><span>MAE（SL -2% 截断）</span><span class="mono">均 ${bd.mfe_mae.avg_mae_capped || 0}% · ≥1.5%: <b>${bd.mfe_mae.pct_mfe_ge_1_5 || 0}%</b></span></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>⏱️ 持仓时长分布</span><span class="meta">均 ${bd.avg_hold_min || 0}m</span></div>
+      <div class="kv-row"><span>&lt;30 分钟</span><span class="mono">${bd.hold_buckets['<30m'] || 0} 笔</span></div>
+      <div class="kv-row"><span>30–120 分钟</span><span class="mono">${bd.hold_buckets['30-120m'] || 0} 笔</span></div>
+      <div class="kv-row"><span>2–6 小时 / &gt;6 小时</span><span class="mono">${bd.hold_buckets['2-6h'] || 0} / ${bd.hold_buckets['>6h'] || 0} 笔</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🪙 按标的拆分（Top）</span></div>
+      ${(bd.by_symbol || []).length
+        ? bd.by_symbol.slice(0, 4).map(s => `<div class="kv-row"><span class="mono"><b>${esc(s.symbol)}</b> (${s.wins}W/${s.losses}L)</span><span class="mono ${s.net_pnl >= 0 ? 'pos' : 'neg'}">${fmtMoney(s.net_pnl)}</span></div>`).join('')
+        : '<div class="meta" style="padding:10px 0;">暂无已平仓样本</div>'}
+    </div>`;
+}
+
+function renderDualBookCard(m, title, scopeTag, accentClass, isStrict1m) {
+  const wrGood = m.closed_sample > 0 && m.win_rate_pct >= m.breakeven_wr_pct;
+  const wrBadge = m.closed_sample === 0
+    ? '<span class="badge b-gray">待积累样本</span>'
+    : (wrGood ? '<span class="badge b-green">≥ 58.6% 平衡线</span>' : '<span class="badge b-red">&lt; 58.6% 平衡线</span>');
+  const ciText = (m.ci95_low != null && m.ci95_high != null)
+    ? `95% CI [${fmtMoney(m.ci95_low)}, ${fmtMoney(m.ci95_high)}]`
+    : '≥2 笔估算区间';
+  const auditBadge = isStrict1m
+    ? `<span class="badge ${m.lookahead_violations === 0 ? 'b-green' : 'b-red'}">前视检查 ${m.lookahead_violations === 0 ? '0 违规' : m.lookahead_violations + ' 违规'}</span>`
+    : `<span class="badge b-amber">15m重叠 ${m.pre_signal_15m_bars || 0} 笔 · 出场早于成交 ${m.exit_before_fill_violations || 0}</span>`;
+  const progColor = isStrict1m ? '#10b981' : '#f59e0b';
+
+  return `<div class="card ${accentClass}">
+    <div class="section-h" style="margin-bottom:6px;">
+      <span>${title}</span>
+      <div class="filter-row">
+        <span class="badge b-gray">${scopeTag}</span>
+        ${auditBadge}
+      </div>
+    </div>
+    <div class="sub" style="margin-top:0;margin-bottom:4px;">
+      <span>已平仓进度：<b>${m.closed_sample} / ${m.target_trades} 笔</b>（${m.closed_progress_pct}%）</span>
+      <span>${m.closed_sample < 100 ? '⚠️ 小样本 &lt;100 仅供参考' : '✅ 达评判线'}</span>
+    </div>
+    <div class="prog-track" style="margin-top:4px;margin-bottom:10px;"><div class="prog-fill" style="width:${Math.max(2, m.closed_progress_pct)}%;background:${progColor};"></div></div>
+    <div class="grid-2" style="margin-bottom:8px;gap:8px;">
+      <div>
+        <div class="meta">胜率（${m.wins}W / ${m.losses}L）</div>
+        <div class="big" style="font-size:24px;">${m.win_rate_pct}% ${wrBadge}</div>
+        <div class="meta">盈亏平衡线 58.6% ｜ 盈亏比 ${m.rr_ratio}</div>
+      </div>
+      <div>
+        <div class="meta">扣双边费净盈亏</div>
+        <div class="big ${m.net_pnl > 0 ? 'pos' : (m.net_pnl < 0 ? 'neg' : '')}" style="font-size:24px;">${fmtMoney(m.net_pnl)}</div>
+        <div class="meta">期望 ${fmtMoney(m.expectancy_u)}/笔 ｜ PF <b>${m.profit_factor}</b></div>
+      </div>
+    </div>
+    <div class="kv-row"><span>挂 / 成 / 过 / 去重跳过</span><span class="mono"><b>${m.orders_placed}</b> / ${m.orders_filled} / ${m.orders_expired} / ${m.orders_skipped_dup}（成 ${m.fill_rate_pct}% · 过 ${m.expired_rate_pct}%）</span></div>
+    <div class="kv-row"><span>账户净值 / 在途持仓 / 待成交</span><span class="mono"><b>$${m.mtm_eq.toFixed(2)}</b> ｜ 持仓 ${m.open_now} ｜ 挂单 ${m.pending_now} ｜ 浮盈 ${fmtMoney(m.open_upnl)}</span></div>
+    <div class="kv-row"><span>最大回撤（已实现双费）</span><span class="mono">${fmtMoney(m.max_drawdown_u)} (${m.max_drawdown_pct.toFixed(2)}%) ｜ ${ciText}</span></div>
+    <div class="kv-row"><span>账本勾稽（双费口径）</span><span class="mono">$1400 + ${fmtMoney(m.net_pnl)} - 在途费$${m.fee_in_open.toFixed(2)} + ${fmtMoney(m.open_upnl)} <span class="badge ${Math.abs(m.reconcile_diff) <= 0.02 ? 'b-green' : 'b-red'}">差 ${fmtMoney(m.reconcile_diff)}</span></span></div>
+  </div>`;
 }
 
 function renderTrack2() {
   const el = document.getElementById('sim6Container');
-  if (!SIM.available || !SIM.state) {
-    el.innerHTML = `<div class="card"><div class="section-h">⚡ 2号路 · Muse #6 反向限价对照</div>
-      <div style="color:var(--muted);padding:16px 0;">尚未检测到 <code>state/sim46_state.json</code>。</div></div>`;
+  if (!SIM.available || !SIM.state || !SIM.metrics_15m || !SIM.metrics_1m) {
+    el.innerHTML = `<div class="card"><div class="section-h">⚡ 2号路 · Muse #4/#6 v3.7 双账本</div>
+      <div style="color:var(--muted);padding:16px 0;">尚未检测到 v3.7 双账本状态文件。</div></div>`;
     return;
   }
 
   const st = SIM.state;
-  const m = SIM.metrics;
-  const s6 = st.sim6 || {};
+  const m15 = SIM.metrics_15m;
+  const m1 = SIM.metrics_1m;
+  const s15 = st.sim6_15m || {};
+  const s1 = st.sim6_1m || {};
   const s4 = st.sim4 || {};
   const bctx = st.btc_ctx || {};
-  const bd = SIM.breakdowns || { by_side: { LONG: {}, SHORT: {} }, by_symbol: [], hold_buckets: {}, mfe_mae: {} };
-
-  const eq6 = m.mtm_eq;
-  const eq4 = (s4.equity_curve && s4.equity_curve.length) ? s4.equity_curve[s4.equity_curve.length - 1].eq : (s4.cash || 1400);
   const t2Age = getTrack2AgeMin();
   const freshBadge = t2Age != null && t2Age > 20
-    ? `<span class="badge b-amber">⚠️ 数据 ${t2Age} 分钟前</span>`
-    : `<span class="badge b-gray">更新 ${esc(String(st.last_updated || '').slice(5, 16))}</span>`;
-
-  const deadlineMs = Date.parse('2027-01-04T23:59:59+08:00');
-  const daysLeft = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 86400000));
+    ? `<span class="badge b-amber">⚠️ 快照 ${t2Age}m 前（非实时）</span>`
+    : `<span class="badge b-gray">快照 ${esc(String(st.last_updated || '').slice(5, 16))}（15m非实时）</span>`;
   const btcBadge = bctx.trend === 'UP'
     ? `<span class="badge b-green">BTC 4h ${bctx.chg_4h >= 0 ? '+' : ''}${bctx.chg_4h}% (上升)</span>`
     : (bctx.trend === 'DOWN'
       ? `<span class="badge b-red">BTC 4h ${bctx.chg_4h}% (下降)</span>`
       : `<span class="badge b-gray">BTC 4h ${bctx.chg_4h >= 0 ? '+' : ''}${bctx.chg_4h || 0}% (无趋势)</span>`);
+  const s4Mode = st.sim4_mode || 'normal';
+  const latestSig = (SIM.signal_alignment && SIM.signal_alignment[0]) ? SIM.signal_alignment[0].signal_time : '暂无';
 
-  const wrGood = m.closed_sample > 0 && m.win_rate_pct >= m.breakeven_wr_pct;
-  const wrBadge = m.closed_sample === 0
-    ? '<span class="badge b-gray">待积累样本</span>'
-    : (wrGood ? '<span class="badge b-green">高于 58.6% 平衡线</span>' : '<span class="badge b-red">低于 58.6% 平衡线</span>');
-
-  const ciText = (m.ci95_low != null && m.ci95_high != null)
-    ? `95% CI [${fmtMoney(m.ci95_low)}, ${fmtMoney(m.ci95_high)}]`
-    : '至少 2 笔可估算区间';
-
-  // P3 #17 Pending orders (collapse when empty!)
+  // Pending orders across both #6 books (collapsed when both empty)
   const nowSec = Math.floor(Date.now() / 1000);
-  const pends = s6.pending_orders || [];
+  const allPends = [
+    ...(s15.pending_orders || []).map(o => ({ ...o, _bk: '15m主', _cls: 'b-amber' })),
+    ...(s1.pending_orders || []).map(o => ({ ...o, _bk: '1m审计', _cls: 'b-green' })),
+  ];
   let pendHtml = '';
-  if (!pends.length) {
-    pendHtml = `<div class="collapsed-bar"><span>⏳ #6 当前无挂单（等待 #4 新开仓信号自动派生反向 1% 限价单）</span><span class="meta">挂单有效期 30 分钟</span></div>`;
+  if (!allPends.length) {
+    pendHtml = `<div class="collapsed-bar"><span>⏳ #6 双账本当前均无待成交挂单（等待 #4 新信号自动镜像 1% 反向限价单）</span><span class="meta">挂单有效期 30 分钟</span></div>`;
   } else {
-    const pendRows = pends.map(o => {
+    const pendRows = allPends.map(o => {
       const remMin = Math.max(0, Math.round(((o.expires_epoch || 0) - nowSec) / 60));
       const lp = Number(o.last_price || o.signal_entry || 0);
       const distPct = lp > 0 ? Math.abs(Number(o.limit) - lp) / lp * 100 : null;
       return `<tr>
         <td class="mono"><span class="sym-link" onclick="openChart('${esc(o.symbol)}')">📈 ${esc(o.symbol)}</span></td>
+        <td><span class="badge ${o._cls}">${o._bk}</span></td>
         <td><span class="badge ${o.side === 'LONG' ? 'b-green' : 'b-red'}">反向 ${o.side}</span></td>
         <td class="mono"><b>${fmtPx(o.limit)}</b></td>
         <td class="mono">${lp > 0 ? fmtPx(lp) : '-'}</td>
         <td class="mono warn">${distPct != null ? `差 ${distPct.toFixed(2)}%` : '-'}</td>
-        <td class="mono">$${Number(o.notional || 0).toFixed(0)} (${o.tier === 'wild' ? '妖币' : '标准'})</td>
+        <td class="mono">$${Number(o.notional || 0).toFixed(0)} (${esc(o.tier || 'mid')})</td>
         <td class="mono">${esc(String(o.placed_at || '').slice(5, 16))}</td>
-        <td><span class="badge b-amber">还剩 ${remMin} 分钟过期</span></td>
+        <td><span class="badge b-amber">剩 ${remMin}m</span></td>
       </tr>`;
     }).join('');
     pendHtml = `<div class="card" style="margin-bottom:14px;">
-      <div class="section-h"><span>⏳ #6 当前有效反向限价挂单（${pends.length} 笔）</span><span class="meta">#4多→#6空(+1%) · #4空→#6多(-1%)</span></div>
+      <div class="section-h"><span>⏳ #6 当前有效反向限价挂单（共 ${allPends.length} 笔）</span><span class="meta">#4多→#6空(+1%) · #4空→#6多(-1%)</span></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>标的</th><th>挂单方向</th><th>限价</th><th>快照现价</th><th>距成交还差</th><th>名义仓位</th><th>挂单时间</th><th>剩余有效期</th></tr></thead>
+        <thead><tr><th>标的</th><th>账本</th><th>方向</th><th>限价</th><th>快照现价</th><th>距成交</th><th>名义 (档位)</th><th>挂单时间</th><th>剩余</th></tr></thead>
         <tbody>${pendRows}</tbody>
       </table></div>
     </div>`;
   }
 
-  // Open positions (#6 & #4) with P0 #8 price_updated_at & fresh-open label
-  const lastCycleMin = String(st.last_updated || '').slice(0, 16);
-  const posRows = [];
-  const addPosRow = (p, bookLabel, bookBadge) => {
+  // Strictly separated Open Positions: Table A (#6) vs Table B (#4)
+  const buildPosRow = (p, bkLabel, bkBadge) => {
     const mult = p.side === 'LONG' ? 1 : -1;
     const upnl = p.entry > 0 ? p.notional * mult * (p.last_price - p.entry) / p.entry : 0;
-    const isJustOpened = Math.abs(upnl) < 0.005 && String(p.opened_at || '').slice(0, 16) === lastCycleMin;
-    const upnlHtml = isJustOpened
-      ? '<span class="meta">$0.00 (本轮刚开仓)</span>'
-      : `<b>${fmtMoney(upnl)}</b>`;
-    const pxTs = p.price_updated_at ? String(p.price_updated_at).slice(11, 16) + ' CST' : (String(st.last_updated || '').slice(11, 16) + ' CST');
-    posRows.push(`<tr>
+    const pxTs = p.price_updated_at ? String(p.price_updated_at).slice(11, 16) + ' CST' : '-';
+    return `<tr>
       <td class="mono"><span class="sym-link" onclick="openChart('${esc(p.symbol)}')">📈 ${esc(p.symbol)}</span></td>
-      <td><span class="badge ${bookBadge}">${bookLabel}</span></td>
+      <td><span class="badge ${bkBadge}">${bkLabel}</span></td>
       <td><span class="badge ${p.side === 'LONG' ? 'b-green' : 'b-red'}">${p.side}</span></td>
       <td class="mono">${fmtPx(p.entry)}</td>
       <td class="mono">${fmtPx(p.last_price)}</td>
@@ -2082,87 +2246,111 @@ function renderTrack2() {
       <td class="mono pos">${fmtPx(p.tp)}</td>
       <td class="mono neg">${fmtPx(p.sl)}</td>
       <td class="mono">$${Number(p.notional || 0).toFixed(0)}</td>
-      <td class="mono ${upnl >= 0 ? 'pos' : 'neg'}">${upnlHtml}</td>
+      <td class="mono ${upnl >= 0 ? 'pos' : 'neg'}"><b>${fmtMoney(upnl)}</b></td>
       <td class="mono">${esc(p.opened_at)}</td>
-    </tr>`);
+    </tr>`;
   };
-  Object.values(s6.positions || {}).forEach(p => addPosRow(p, '#6 反向限价', 'b-amber'));
-  Object.values(s4.positions || {}).forEach(p => addPosRow(p, '#4 信号源', 'b-blue'));
-
-  const evs = (st.recent_events || []).slice().reverse().slice(0, 20);
+  const pos6Rows = [
+    ...Object.values(s15.positions || {}).map(p => buildPosRow(p, '15m主', 'b-amber')),
+    ...Object.values(s1.positions || {}).map(p => buildPosRow(p, '1m审计', 'b-green')),
+  ];
+  const pos4Rows = Object.values(s4.positions || {}).map(p => buildPosRow(p, '#4信号源', 'b-blue'));
+  const eq4 = (s4.equity_curve && s4.equity_curve.length) ? s4.equity_curve[s4.equity_curve.length - 1].eq : (s4.cash || 1400);
   const s4st = s4.stats || {};
-  const changelog = SIM.param_changelog || [];
-  const laBanner = m.lookahead_fill_count > 0 ? `
-    <div class="callout" style="margin-bottom:14px;border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.09);color:#fecaca;">
-      <b>⚠️ 2026-12-29 前视偏差修复声明（保留历史、不悄悄篡改）</b>
-      <div style="margin-top:4px;color:#e2e8f0;font-size:12.5px;">
-        早期 15m K 线成交判定包含信号出现前的 K 线极值，导致 <b>${m.lookahead_fill_count}</b> 笔历史单成交时间早于信号（已在下方对齐表标红显示负时差，其中已平仓 <b>${m.lookahead_closed_count}</b> 笔）。
-        自 v3.6 起已切换为<b>严格信号后的 1m K 线路径（<code>open_time ≥ placed_epoch</code>）</b>。
-        <br/>• <b>洁净样本（剔除负时差历史单）</b>：成交 <b>${m.clean_orders_filled} / 30</b> ｜ 已平 <b>${m.clean_closed_sample}</b> 笔 (${m.clean_wins}W/${m.clean_losses}L, 胜率 ${m.clean_win_rate_pct}%) ｜ 净盈亏 <b>${fmtMoney(m.clean_net_pnl)}</b> ｜ 期望 ${fmtMoney(m.clean_expectancy_u)} ｜ PF ${m.clean_pf}
+
+  // Dynamic 40-coin universe snapshot chips
+  const poolMeta = SIM.pool_snapshot_meta || (SIM.pool_snapshot || []).map(sym => ({ symbol: sym, tier: 'mid', is_extra: false }));
+  const poolChips = poolMeta.map((p, idx) => {
+    const cls = p.is_extra ? 'is-extra' : (p.tier === 'wild' ? 'is-wild' : (p.tier === 'major' ? 'is-major' : ''));
+    const tag = p.is_extra ? '免门' : (p.tier === 'wild' ? 'wild' : (p.tier === 'major' ? 'maj' : ''));
+    return `<span class="pool-chip ${cls}" title="24h成交额约 $${Math.round((p.quote_volume || 0) / 1e6)}M">#${idx + 1} ${esc(p.symbol)}${tag ? ` <i>${tag}</i>` : ''}</span>`;
+  }).join('');
+
+  // Archived legacy v3.6 section
+  const leg = SIM.legacy_v36 || { available: false };
+  let legacyHtml = '';
+  if (leg.available) {
+    const laRows = (leg.isolated_lookahead || []).map(x => `
+      <div class="kv-row">
+        <span class="mono"><b>${esc(x.symbol)}</b> · 信号 ${esc(String(x.signal_time || '').slice(5, 16))} → 成交 ${esc(String(x.fill_time || '').slice(5, 16))} (<span class="neg">${x.delta_min}m</span>)</span>
+        <span class="mono">${esc(x.status)} ${esc(x.exit_reason || '')} ｜ 出场费口径 ${x.pnl_exit_fee != null ? fmtMoney(x.pnl_exit_fee) : '-'} ｜ 双费 ${x.net_pnl_dual != null ? fmtMoney(x.net_pnl_dual) : '-'}</span>
+      </div>`).join('');
+    const legTradeRows = (leg.trades || []).map(t => {
+      const dual = Number(t.net_pnl_after_all_fees != null ? t.net_pnl_after_all_fees : (Number(t.pnl || 0) - Number(t.fee_in || 0)));
+      return `<tr>
+        <td class="mono">${esc(t.symbol)}</td>
+        <td class="mono">${esc(String(t.opened_at || '').slice(5, 16))}</td>
+        <td class="mono">${esc(String(t.closed_at || '').slice(5, 16))}</td>
+        <td><span class="badge ${t.side === 'LONG' ? 'b-green' : 'b-red'}">${esc(t.side)}</span></td>
+        <td class="mono">${fmtPx(t.entry)} → ${fmtPx(t.exit)}</td>
+        <td>${esc(t.reason || '')}</td>
+        <td class="mono ${Number(t.pnl || 0) >= 0 ? 'pos' : 'neg'}">${fmtMoney(t.pnl || 0)}</td>
+        <td class="mono ${dual >= 0 ? 'pos' : 'neg'}"><b>${fmtMoney(dual)}</b></td>
+      </tr>`;
+    }).join('');
+    legacyHtml = `<div class="legacy-box">
+      <div class="section-h" style="margin-bottom:6px;">
+        <span>📦 旧账本归档：v3.6 历史样本（已只读隔离，不计入 v3.7）</span>
+        <div class="filter-row">
+          <span class="badge b-gray">快照 ${esc(leg.last_updated || '')} · #${leg.cycles || 0}</span>
+          <button class="btn btn-sm" id="legacyToggleBtn" onclick="toggleLegacyTrades()">展开全部 v3.6 历史交易</button>
+        </div>
       </div>
-    </div>` : '';
-  const feeRoundNote = m.fee_rounding_diff
-    ? ` <span class="meta">（分项四舍五入差 $0.01，精确和 $${Number(m.total_fee_in_exact || m.total_fee_in).toFixed(4)}）</span>` : '';
+      <div class="meta" style="margin-bottom:8px;">归档文件：<code>state/sim46_legacy_v36.json</code> &amp; <code>state/sim46_trades_legacy_v36.jsonl</code>（历史与隔离前视单完整保留、未删改）</div>
+      <div class="grid-2" style="gap:10px;margin-bottom:8px;">
+        <div class="card" style="background:var(--panel-2);padding:10px 12px;">
+          <div class="card-title"><span>v3.6 洁净样本（剔除前视单）</span><span class="badge b-amber">${leg.clean.n} 笔</span></div>
+          <div class="mono" style="font-size:13px;"><b>${leg.clean.wins}W / ${leg.clean.losses}L (${leg.clean.win_rate_pct}%)</b></div>
+          <div class="meta">仅扣出场费：<b>${fmtMoney(leg.clean.pnl_exit_fee)}</b> (PF ${leg.clean.pf_exit_fee}) ｜ 扣双边费：<b>${fmtMoney(leg.clean.net_pnl_dual)}</b> (期望 ${fmtMoney(leg.clean.expectancy_dual)}, PF ${leg.clean.pf_dual})</div>
+        </div>
+        <div class="card" style="background:var(--panel-2);padding:10px 12px;">
+          <div class="card-title"><span>v3.6 原始全量（挂${leg.orders_placed}/成${leg.orders_filled}/过${leg.orders_expired}）</span><span class="badge b-gray">${leg.raw.n} 笔</span></div>
+          <div class="mono" style="font-size:13px;"><b>${leg.raw.wins}W / ${leg.raw.losses}L (${leg.raw.win_rate_pct}%)</b></div>
+          <div class="meta">仅扣出场费：<b>${fmtMoney(leg.raw.pnl_exit_fee)}</b> (PF ${leg.raw.pf_exit_fee}) ｜ 扣双边费：<b>${fmtMoney(leg.raw.net_pnl_dual)}</b> (差额来自 ${(leg.isolated_lookahead || []).length} 笔前视单)</div>
+        </div>
+      </div>
+      ${laRows ? `<div style="margin-bottom:6px;"><div class="meta" style="color:#fca5a5;margin-bottom:3px;"><b>已隔离的历史前视单（原始有、洁净样本已剔除）：</b></div>${laRows}</div>` : ''}
+      <div id="legacyV36TradesWrap" class="hidden tbl-wrap" style="margin-top:8px;">
+        <table>
+          <thead><tr><th>标的</th><th>成交时间</th><th>平仓时间</th><th>方向</th><th>入→出</th><th>原因</th><th>出场费盈亏</th><th>扣双费净盈亏</th></tr></thead>
+          <tbody>${legTradeRows}</tbody>
+        </table>
+      </div>
+    </div>`;
+  }
+
+  const evs = (st.recent_events || []).slice().reverse().slice(0, 24);
+  const changelog = SIM.param_changelog || [];
 
   el.innerHTML = `
-    <!-- P1 #8 Evaluation progress by FILLED count -->
+    <!-- v3.7 Version & Alignment Header -->
     <div class="card card-amber" style="margin-bottom:14px;">
       <div class="section-h" style="margin-bottom:4px;">
-        <span>⚡ Muse #6 反向限价对照实验（独立 $1,400 账本）</span>
+        <span>⚡ Muse #4 / #6 对齐实验 — <code>${esc(SIM.ledger_version || 'v3.7')}</code> 双账本并行（绝不混算）</span>
         <div class="filter-row">
           ${btcBadge}
-          <span class="badge b-gray">合约池 ${st.pool_size || 0} 币</span>
-          <span class="badge b-amber">距截止 ${m.deadline_cst} 剩 ${daysLeft} 天</span>
+          <span class="badge b-blue">动态池 ${st.pool_size || 0} 币</span>
+          <span class="badge b-purple">#4模式: ${esc(s4Mode)}</span>
           ${freshBadge}
         </div>
       </div>
       <div class="sub">
-        <span>洁净进度（剔除负时差）：<b>${m.clean_orders_filled} / ${m.target_trades} 笔成交</b> (${m.clean_filled_progress_pct}%) ｜ 原始全量：<b>${m.orders_filled}/30</b>（已平 ${m.closed_sample} · 在途 ${m.open_now}）</span>
+        <span>启用时间：<b>${esc(st.v37_started_at || st.created_at || '-')}</b> ｜ 最新信号：<b>${esc(latestSig)}</b> ｜ 评判线：每本账本 <b>100 笔限价成交平仓</b></span>
         <span>轮次 #${st.cycles} · ${esc(st.last_updated)}</span>
       </div>
-      <div class="prog-track"><div class="prog-fill" style="width:${Math.max(3, m.clean_filled_progress_pct)}%;background:linear-gradient(90deg,#f59e0b,#10b981);"></div></div>
-    </div>
-    ${laBanner}
-
-    <!-- KPI Grid (P1 #8 Fill/Expiry card, P2 #11 Small-sample CI warning) -->
-    <div class="grid-4">
-      <div class="card">
-        <div class="card-title"><span>#6 账户净值 (独立)</span><span class="badge b-amber">持仓 ${m.open_now} · 挂单 ${m.pending_now}</span></div>
-        <div class="big">$${Number(eq6).toFixed(2)}</div>
-        <div class="sub"><span>已实现记账 <b class="${m.net_pnl >= 0 ? 'pos' : 'neg'}">${fmtMoney(m.net_pnl)}</b></span><span>浮盈 <b class="${m.open_upnl >= 0 ? 'pos' : 'neg'}">${fmtMoney(m.open_upnl)}</b></span></div>
-      </div>
-      <div class="card">
-        <div class="card-title"><span>挂单成交率 / 过期率</span><span class="badge b-blue">共挂 ${m.orders_placed} 单</span></div>
-        <div class="big">${m.fill_rate_pct}% <span style="font-size:15px;color:var(--muted);font-weight:600;">/ ${m.expired_rate_pct}%</span></div>
-        <div class="sub"><span>成交 <b>${m.orders_filled}</b> · 过期 <b>${m.orders_expired}</b> · 待成交 <b>${m.pending_now}</b></span></div>
-      </div>
-      <div class="card">
-        <div class="card-title"><span>#6 胜率 vs 平衡线 & PF</span>${wrBadge}</div>
-        <div class="big">${m.win_rate_pct}% <span style="font-size:16px;color:#93c5fd;">PF ${m.profit_factor}</span></div>
-        <div class="sub"><span>${m.wins} 胜 / ${m.losses} 负 (盈亏比 ${m.rr_ratio})</span><span>平衡线 58.6%</span></div>
-      </div>
-      <div class="card">
-        <div class="card-title"><span>#6 单笔期望 (n=${m.closed_sample})</span>${m.closed_sample < 30 ? '<span class="badge b-amber">⚠️ 样本不足</span>' : '<span class="badge b-green">样本达标</span>'}</div>
-        <div class="big ${m.expectancy_u > 0 ? 'pos' : (m.expectancy_u < 0 ? 'neg' : '')}">${fmtMoney(m.expectancy_u)}</div>
-        <div class="sub"><span>${m.closed_sample < 30 ? '样本 <30 笔，期望仅供参考' : '统计置信度较高'}</span><span>${ciText}</span></div>
-      </div>
     </div>
 
-    <!-- P0 #4 Exact Fee & Cash Reconciliation Bar + Item #18 rounding note -->
-    <div class="reconcile-bar">
-      <div>
-        <b>🧾 #6 净值勾稽：</b>
-        <span class="mono">$${m.init_eq.toFixed(2)} - 开仓费 $${m.total_fee_in.toFixed(2)} (已平 $${m.fee_in_closed.toFixed(2)} + 在途 $${m.fee_in_open.toFixed(2)}) + 已实现记账 ${fmtMoney(m.net_pnl)} + 浮盈 ${fmtMoney(m.open_upnl)} = <b>$${m.mtm_eq.toFixed(2)}</b></span>
-        <span class="badge ${Math.abs(m.reconcile_diff) <= 0.02 ? 'b-green' : 'b-red'}" style="margin-left:6px;">差额 ${fmtMoney(m.reconcile_diff)}</span>${feeRoundNote}
-      </div>
-      <div class="meta">费率口径：单边 0.05% · 无资金费 · 开仓即扣 cash · 平仓记账 pnl = 毛利 − 平仓费</div>
+    <!-- Side-by-side Dual-Book Comparison (NEVER mixed!) -->
+    <div class="grid-2">
+      ${renderDualBookCard(m15, '📘 主账本 v3.7-aligned-15m', 'Muse 15m 触价口径', 'card-amber', false)}
+      ${renderDualBookCard(m1, '🔬 审计账本 v3.7-audit-1m', '严格信号后 1m 路径口径', 'card-green', true)}
     </div>
 
-    <!-- P1 #9 Dual-line equity chart + Drawdown -->
+    <!-- Triple-line Equity & Drawdown Chart -->
     <div class="card" style="margin-bottom:14px;">
       <div class="section-h">
-        <span>#6 反向限价 vs #4 动量信号源 双线净值 & 回撤曲线（同起 $1,400）</span>
-        <span class="meta">#4 权益 $${Number(eq4).toFixed(2)} (${s4st.closed_trades || 0}平: ${s4st.wins || 0}W/${s4st.losses || 0}L · 今日开 ${s4.entries_today || 0}/20)</span>
+        <span>三线净值 &amp; 回撤曲线（同起 $1,400 · 双账本对照 #4 信号源）</span>
+        <span class="meta">#4 权益 $${Number(eq4).toFixed(2)} (${s4st.closed_trades || 0}平: ${s4st.wins || 0}W/${s4st.losses || 0}L · 今日开 ${s4.entries_today || 0}/20 · 持仓 ${Object.keys(s4.positions || {}).length}/4)</span>
       </div>
       <div class="chart-box" id="simDualEqChart"></div>
       <div class="chart-box-sm" id="simDrawdownChart"></div>
@@ -2170,91 +2358,97 @@ function renderTrack2() {
 
     ${pendHtml}
 
-    <!-- Open Positions -->
+    <!-- Separated Open Positions: #6 vs #4 -->
     <div class="card" style="margin-bottom:14px;">
-      <div class="section-h"><span>📊 2号路在途持仓（#6 新单用信号后 1m 路径判定成交，与流水同源）</span><span class="meta">同根 15m 双触按 SL 先出</span></div>
+      <div class="section-h"><span>📊 #6 反向限价在途持仓（按账本区分：15m主 vs 1m审计）</span><span class="meta">TP +1.5% / SL -2.0% · 双触先算 SL</span></div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>标的</th><th>账本</th><th>方向</th><th>开仓价</th><th>快照现价</th><th>现价时间</th><th>止盈 TP</th><th>止损 SL</th><th>名义</th><th>浮盈</th><th>成交时间 (CST)</th></tr></thead>
-        <tbody>${posRows.length ? posRows.join('') : '<tr><td colspan="11" style="color:var(--muted);text-align:center;padding:16px;">当前 #6 与 #4 均无在途持仓</td></tr>'}</tbody>
+        <tbody>${pos6Rows.length ? pos6Rows.join('') : '<tr><td colspan="11" style="color:var(--muted);text-align:center;padding:14px;">当前 #6 双账本均无在途持仓</td></tr>'}</tbody>
       </table></div>
     </div>
 
-    <!-- P1 #7 Signal Alignment Table + P0 #3 delta col -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="section-h"><span>🧭 #4 动量信号源在途持仓（仅供对照，不计入 #6 收益）</span><span class="badge b-blue">当前模式: ${esc(s4Mode)}</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>标的</th><th>账本</th><th>方向</th><th>开仓价</th><th>快照现价</th><th>现价时间</th><th>止盈 TP</th><th>止损 SL</th><th>名义</th><th>浮盈</th><th>开仓时间 (CST)</th></tr></thead>
+        <tbody>${pos4Rows.length ? pos4Rows.join('') : '<tr><td colspan="11" style="color:var(--muted);text-align:center;padding:14px;">当前 #4 信号源无在途持仓</td></tr>'}</tbody>
+      </table></div>
+    </div>
+
+    <!-- Full Auditable Signal Alignment Table -->
     <div class="card" style="margin-bottom:14px;">
       <div class="section-h">
-        <span>🔁 同信号对齐表（#4 信号 vs #6 挂单 vs Muse 侧结果）</span>
+        <span>🔁 逐单审计对齐表（#4 signal_id → 15m主账本 / 1m审计账本 / Muse侧）</span>
         <div class="filter-row">
+          <button class="fbtn active" onclick="setAlignFilter('all', this)">全部</button>
+          <button class="fbtn" onclick="setAlignFilter('signal_only', this)">仅信号 signal_only</button>
+          <button class="fbtn" onclick="setAlignFilter('skipped_dup', this)">去重跳过</button>
+          <button class="fbtn" onclick="setAlignFilter('expired', this)">已过期</button>
+          <button class="fbtn" onclick="setAlignFilter('diverge', this)">15m/1m分歧</button>
           <label class="btn btn-sm" style="margin:0;cursor:pointer;">📥 导入 Muse CSV<input type="file" accept=".csv,text/csv" class="hidden" onchange="importMuseCsv(this)" /></label>
           <button class="btn btn-sm" onclick="exportAlignmentCSV()">⬇️ 导出对齐 CSV</button>
           <button class="btn btn-sm" onclick="exportSim6RawJSON()">⬇️ 导出原始 JSON</button>
         </div>
       </div>
-      <div class="meta" style="margin-bottom:8px;">「成交-信号时差」为负的行自动标红（修复前 15m 前视回填）；点击「Muse 侧结果」可录入并自动比对差异。</div>
+      <div class="meta" style="margin-bottom:8px;">绝不丢弃过期单或去重跳过单；每行保留唯一 <code>signal_id</code>、<code>mode</code>（含满仓/熔断/达日上限仅信号）与双账本扣双费净盈亏。点击「Muse 侧结果」可录入比对。</div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>标的</th><th>信号时间</th><th>#4 方向/信号价</th><th>#6 挂单价</th><th>状态</th><th>成交时间</th><th>成交-信号时差</th><th>成交价</th><th>TP / SL</th><th>平仓时间</th><th>盈亏</th><th>Muse 侧结果</th><th>比对</th></tr></thead>
+        <thead><tr><th>signal_id</th><th>信号时间</th><th>标的</th><th>#4 方向/信号价</th><th>#4 模式</th><th>#6 挂单价</th><th>15m 主账本结果</th><th>1m 审计账本结果</th><th>TP / SL</th><th>Muse 侧结果</th><th>比对</th></tr></thead>
         <tbody id="alignBody"></tbody>
       </table></div>
     </div>
 
-    <!-- P2 #12 Breakdowns & MFE/MAE Diagnostics -->
-    <div class="grid-4" style="margin-bottom:14px;">
-      <div class="card">
-        <div class="card-title"><span>🧭 多 / 空拆分（#6 已平）</span></div>
-        <div class="kv-row"><span><b>LONG</b> (${bd.by_side.LONG.n || 0}笔)</span><span class="mono">${bd.by_side.LONG.win_rate_pct || 0}% · <b class="${(bd.by_side.LONG.net_pnl || 0) >= 0 ? 'pos' : 'neg'}">${fmtMoney(bd.by_side.LONG.net_pnl || 0)}</b></span></div>
-        <div class="kv-row"><span><b>SHORT</b> (${bd.by_side.SHORT.n || 0}笔)</span><span class="mono">${bd.by_side.SHORT.win_rate_pct || 0}% · <b class="${(bd.by_side.SHORT.net_pnl || 0) >= 0 ? 'pos' : 'neg'}">${fmtMoney(bd.by_side.SHORT.net_pnl || 0)}</b></span></div>
-        <div class="meta" style="margin-top:6px;">多均 MFE +${bd.by_side.LONG.avg_mfe || 0}% / 空均 MFE +${bd.by_side.SHORT.avg_mfe || 0}%</div>
+    <!-- Dynamic 40-Coin Universe Snapshot -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="section-h">
+        <span>🌐 当轮动态 40 币池快照（严格按 24h 成交额降序 = 扫描优先级）</span>
+        <span class="meta">快照 ${esc(SIM.pool_snapshot_time || '-')} ｜ 黑名单空 ｜ 蓝=major 黄=wild 紫=免门extra</span>
       </div>
-      <div class="card">
-        <div class="card-title"><span>🎯 MFE / MAE 分布（检验 TP +1.5%）</span></div>
-        <div class="kv-row"><span>最大有利 MFE</span><span class="mono">均 +${bd.mfe_mae.avg_mfe || 0}% · 中位 +${bd.mfe_mae.median_mfe || 0}%</span></div>
-        <div class="kv-row"><span>MAE（15m整根极值）</span><span class="mono">均 ${bd.mfe_mae.avg_mae || 0}% · 中位 ${bd.mfe_mae.median_mae || 0}%</span></div>
-        <div class="kv-row"><span>MAE（按SL -2%截断）</span><span class="mono">均 ${bd.mfe_mae.avg_mae_capped || 0}% · 触及≥1.5%: <b>${bd.mfe_mae.pct_mfe_ge_1_5 || 0}%</b></span></div>
-        <div class="meta" style="margin-top:5px;">口径：整根15m极值含触发止损针尖（未截断），与Muse侧统一口径后再比对。</div>
-      </div>
-      <div class="card">
-        <div class="card-title"><span>⏱️ 持仓时长分布</span><span class="meta">均 ${bd.avg_hold_min || 0}m</span></div>
-        <div class="kv-row"><span>&lt;30 分钟</span><span class="mono">${bd.hold_buckets['<30m'] || 0} 笔</span></div>
-        <div class="kv-row"><span>30–120 分钟</span><span class="mono">${bd.hold_buckets['30-120m'] || 0} 笔</span></div>
-        <div class="kv-row"><span>2–6 小时 / &gt;6 小时</span><span class="mono">${bd.hold_buckets['2-6h'] || 0} / ${bd.hold_buckets['>6h'] || 0} 笔</span></div>
-      </div>
-      <div class="card">
-        <div class="card-title"><span>🪙 按标的拆分（Top）</span></div>
-        ${(bd.by_symbol || []).length
-          ? bd.by_symbol.slice(0, 4).map(s => `<div class="kv-row"><span class="mono"><b>${esc(s.symbol)}</b> (${s.wins}W/${s.losses}L)</span><span class="mono ${s.net_pnl >= 0 ? 'pos' : 'neg'}">${fmtMoney(s.net_pnl)}</span></div>`).join('')
-          : '<div class="meta" style="padding:10px 0;">暂无已平仓样本</div>'}
-      </div>
+      <div class="pool-grid">${poolChips || '<span class="meta">待首次抓取币池快照</span>'}</div>
     </div>
 
-    <!-- P1 #10 Frozen Spec Panel + Events + Optimistic Biases -->
+    <!-- Breakdowns with Book Switcher -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+      <span style="font-size:14px;font-weight:700;">📐 分项诊断（双账本切换，绝不混算）</span>
+      <div class="filter-row">
+        <button class="fbtn ${currentBdBook === '15m' ? 'active' : ''}" onclick="setBdBook('15m', this)">15m 主账本</button>
+        <button class="fbtn ${currentBdBook === '1m' ? 'active' : ''}" onclick="setBdBook('1m', this)">1m 审计账本</button>
+      </div>
+    </div>
+    <div class="grid-4" id="sim6BdGrid" style="margin-bottom:14px;"></div>
+
+    <!-- Frozen Spec + Events + Optimistic Biases -->
     <div class="grid-3">
       <div class="spec-freeze">
-        <div style="font-weight:700;color:#93c5fd;margin-bottom:6px;">🔒 规格参数冻结声明（评判线前不改参数）</div>
+        <div style="font-weight:700;color:#93c5fd;margin-bottom:6px;">🔒 规格参数冻结声明（v3.7 仅修对齐，不调参）</div>
         <div class="kv-row"><span>反向限价偏移 / 有效期</span><span class="mono">1.0% / 30 分钟</span></div>
         <div class="kv-row"><span>止盈 TP / 止损 SL</span><span class="mono">+1.5% / -2.0%</span></div>
-        <div class="kv-row"><span>单笔风险（标准 / 妖币）</span><span class="mono">$5.0 / $2.5</span></div>
-        <div class="kv-row"><span>评判终点</span><span class="mono">30 笔成交 或 2027-01-04</span></div>
-        <div class="meta" style="margin-top:6px;">参数变更记录：<b>${changelog.length} 次</b>（若改参数须在此记录时间/旧值/新值/原因，并作废重计样本）</div>
+        <div class="kv-row"><span>单笔风险（major/mid vs wild）</span><span class="mono">$5.0 ($250) / $2.5 ($125)</span></div>
+        <div class="kv-row"><span>双边手续费 / 评判线</span><span class="mono">0.05%/边 · 100 笔平仓</span></div>
+        <div class="meta" style="margin-top:6px;">变更记录：<b>${changelog.length} 次</b>${changelog[0] ? ` · 最新：${esc(changelog[changelog.length - 1].summary)}` : ''}</div>
       </div>
       <div class="card">
-        <div class="section-h" style="margin-bottom:6px;"><span>🛰️ 2号路事件流水（成交时间同源）</span><span class="meta">每 15 分钟更新</span></div>
+        <div class="section-h" style="margin-bottom:6px;"><span>🛰️ v3.7 双账本事件流水</span><span class="meta">每 15 分钟更新</span></div>
         <div class="event-list">
           ${evs.length ? evs.map(e => `<div class="event-item">${esc(e)}</div>`).join('') : '<div class="meta" style="padding:10px 0;">暂无事件。</div>'}
         </div>
       </div>
       <div class="callout">
-        <b>⚠️ 4 项内置乐观偏差（保持披露，随实现同步更新）</b>
+        <b>⚠️ 4 项已知乐观偏差（双账本透明披露）</b>
         <ul>
           <li><b>触价即全额成交</b>：未模拟真实限价单排队深度或部分成交。</li>
-          <li><b>止盈止损零滑点</b>：按触发价精确成交，无跳空/滑点与资金费。</li>
-          <li><b>成交判定窗口（v3.6 已修）</b>：自 v3.6 起新挂单触及改用<b>信号时刻之后的 1m K 线</b>判定（杜绝前视偏差）；止盈止损仍按 15m 离散采样。</li>
-          <li><b>市价近似与无上限挂单</b>：#4 用最新价近似；#6 挂单不受自身持仓/熔断上限限制。</li>
+          <li><b>止盈止损零滑点</b>：按触发价精确成交，未计入跳空/资金费（薄币真实成本更高）。</li>
+          <li><b>15m 主账本 vs 1m 审计账本</b>：<code>v3.7-aligned-15m</code> 含挂单当根 15m K 线重叠极值（偏乐观，对齐 Muse）；<code>v3.7-audit-1m</code> 严格只用 <code>open_time ≥ placed_epoch</code> 的 1m 成交与分页 1m 出场。</li>
+          <li><b>市价近似与无上限挂单</b>：#4 信号价取 24h ticker 最新价；#6 挂单不受自身持仓数/熔断限制（仅做同币去重）。</li>
         </ul>
       </div>
     </div>
+
+    ${legacyHtml}
   `;
 
   renderDualEquityChart();
   renderSignalAlignmentTable();
+  renderTrack2Breakdowns();
 }
 
 // =============================================================================
@@ -2269,13 +2463,20 @@ function buildWatchlistItems(cat) {
       });
     });
     if (SIM.available && SIM.state) {
-      (SIM.state.sim6.pending_orders || []).forEach(o => {
-        items.push({ raw: o.symbol, name: `#6挂单 ${o.side}`, px: o.limit, sub: '30m限价', subCls: 'warn' });
+      const s15 = SIM.state.sim6_15m || {}, s1 = SIM.state.sim6_1m || {}, s4 = SIM.state.sim4 || {};
+      (s15.pending_orders || []).forEach(o => {
+        items.push({ raw: o.symbol, name: `#6(15m)挂 ${o.side}`, px: o.limit, sub: '30m限价', subCls: 'warn' });
       });
-      Object.values(SIM.state.sim6.positions || {}).forEach(p => {
-        items.push({ raw: p.symbol, name: `#6持仓 ${p.side}`, px: p.last_price, sub: `TP ${fmtPx(p.tp)}`, subCls: 'pos' });
+      Object.values(s15.positions || {}).forEach(p => {
+        items.push({ raw: p.symbol, name: `#6(15m)持 ${p.side}`, px: p.last_price, sub: `TP ${fmtPx(p.tp)}`, subCls: 'pos' });
       });
-      Object.values(SIM.state.sim4.positions || {}).forEach(p => {
+      (s1.pending_orders || []).forEach(o => {
+        items.push({ raw: o.symbol, name: `#6(1m)挂 ${o.side}`, px: o.limit, sub: '30m限价', subCls: 'warn' });
+      });
+      Object.values(s1.positions || {}).forEach(p => {
+        items.push({ raw: p.symbol, name: `#6(1m)持 ${p.side}`, px: p.last_price, sub: `TP ${fmtPx(p.tp)}`, subCls: 'pos' });
+      });
+      Object.values(s4.positions || {}).forEach(p => {
         items.push({ raw: p.symbol, name: `#4信号 ${p.side}`, px: p.last_price, sub: `SL ${fmtPx(p.sl)}`, subCls: 'warn' });
       });
     }
@@ -2356,9 +2557,10 @@ function findSymbolMeta(rawSym) {
     if ((sl.positions || {})[key]) { res.market = mk; res.pos1 = sl.positions[key]; }
   });
   if (SIM.available && SIM.state) {
-    res.pend6 = (SIM.state.sim6.pending_orders || []).find(o => o.symbol.toUpperCase() === key) || null;
-    res.pos6 = Object.values(SIM.state.sim6.positions || {}).find(p => p.symbol.toUpperCase() === key) || null;
-    res.pos4 = (SIM.state.sim4.positions || {})[key] || null;
+    const s15 = SIM.state.sim6_15m || {}, s1 = SIM.state.sim6_1m || {}, s4 = SIM.state.sim4 || {};
+    res.pend6 = (s15.pending_orders || []).find(o => o.symbol.toUpperCase() === key) || (s1.pending_orders || []).find(o => o.symbol.toUpperCase() === key) || null;
+    res.pos6 = Object.values(s15.positions || {}).find(p => p.symbol.toUpperCase() === key) || Object.values(s1.positions || {}).find(p => p.symbol.toUpperCase() === key) || null;
+    res.pos4 = (s4.positions || {})[key] || null;
   }
   return res;
 }
@@ -2945,9 +3147,13 @@ function renderReviews() {
   }
   if (SIM.available && SIM.state) {
     (SIM.state.recent_reviews || []).slice().reverse().forEach(r => {
-      const is6 = r.includes('#6反向限价');
-      if (currentReviewFilter === 'all' || (currentReviewFilter === 'sim6' && is6) || (currentReviewFilter === 'sim4' && !is6)) {
-        reviewItems.push({ tag: is6 ? '2号路·#6反向限价' : '2号路·#4信号源', cls: is6 ? 'b-amber' : 'b-purple', text: r });
+      const is15 = r.includes('#6·15m主账本');
+      const is1m = r.includes('#6·1m审计账本');
+      const is4 = r.includes('#4信号源');
+      if (currentReviewFilter === 'all' || (currentReviewFilter === 'sim6_15m' && is15) || (currentReviewFilter === 'sim6_1m' && is1m) || (currentReviewFilter === 'sim4' && is4)) {
+        const tag = is15 ? '2号路·#6(15m主)' : (is1m ? '2号路·#6(1m审计)' : '2号路·#4信号源');
+        const cls = is15 ? 'b-amber' : (is1m ? 'b-green' : 'b-purple');
+        reviewItems.push({ tag, cls, text: r });
       }
     });
   }
@@ -2980,18 +3186,20 @@ function renderReviews() {
   }
   if (SIM.available && SIM.trades) {
     SIM.trades.forEach(t => {
-      const is6 = t.book === 'sim6';
-      if (currentReviewFilter === 'all' || (currentReviewFilter === 'sim6' && is6) || (currentReviewFilter === 'sim4' && !is6)) {
+      const bk = t.book || '';
+      if (currentReviewFilter === 'all' || currentReviewFilter === bk) {
         const rm = Number(t.r_multiple || 0);
+        const bookLabel = bk === 'sim6_15m' ? '2号路·15m主(双费)' : (bk === 'sim6_1m' ? '2号路·1m审(双费)' : '2号路·#4(双费)');
+        const bookCls = bk === 'sim6_15m' ? 'b-amber' : (bk === 'sim6_1m' ? 'b-green' : 'b-purple');
         unified.push({
           closed_at: t.closed_at || '',
-          book: is6 ? '2号路·#6' : '2号路·#4',
-          bookCls: is6 ? 'b-amber' : 'b-purple',
+          book: bookLabel,
+          bookCls,
           symbol: t.symbol,
           side: t.side,
           entry: Number(t.entry || 0),
           exit: Number(t.exit || 0),
-          pnl: Number(t.pnl || 0),
+          pnl: Number(t.net_pnl_after_all_fees != null ? t.net_pnl_after_all_fees : (t.pnl || 0)),
           rMult: `${rm >= 0 ? '+' : ''}${rm.toFixed(2)}R`,
           hold: `${t.hold_min || 0}m`,
           reason: t.reason || '-',
@@ -3178,10 +3386,11 @@ function renderHealth() {
   const simCard = SIM.available && SIM.state ? `
     <div class="card">
       <div class="card-title"><span>⚡ 工作流 2：muse_sim6.yml (15 分钟周期)</span><span class="badge ${t2Age != null && t2Age > 20 ? 'b-amber' : 'b-green'}">${t2Age != null && t2Age > 20 ? `⚠️ ${t2Age}m前` : '运行正常'}</span></div>
+      <div class="kv-row"><span>账本版本 / 启用时间</span><span class="mono">${esc(SIM.ledger_version || 'v3.7')} · ${esc(SIM.state.v37_started_at || '-')}</span></div>
       <div class="kv-row"><span>累计轮次</span><span class="mono">#${SIM.state.cycles}</span></div>
       <div class="kv-row"><span>最近同步 (CST)</span><span class="mono">${esc(SIM.state.last_updated)}</span></div>
-      <div class="kv-row"><span>币安合约动态池</span><span class="mono">${SIM.state.pool_size || 0} 个 (24h≥$30M)</span></div>
-      <div class="kv-row"><span>BTC 4h 动量门</span><span class="mono">${(SIM.state.btc_ctx || {}).chg_4h ?? 0}% (${esc((SIM.state.btc_ctx || {}).trend || 'NONE')})</span></div>
+      <div class="kv-row"><span>币安合约动态池</span><span class="mono">${SIM.state.pool_size || 0} 个 (前40 · 24h≥$30M)</span></div>
+      <div class="kv-row"><span>BTC 4h 动量门 / #4模式</span><span class="mono">${(SIM.state.btc_ctx || {}).chg_4h ?? 0}% (${esc((SIM.state.btc_ctx || {}).trend || 'NONE')}) · ${esc(SIM.state.sim4_mode || 'normal')}</span></div>
       <div class="kv-row"><span>情报源同步</span><span class="mono">${esc(INTEL.updated_at || '待同步')} (${(INTEL.lives || []).length}快讯/${(INTEL.macro_events || []).length}宏观/${(INTEL.earnings || []).length}财报)</span></div>
     </div>` : `
     <div class="card">
@@ -3213,7 +3422,8 @@ function renderHealth() {
         <div class="kv-row"><span>1号路在途风险上限</span><span class="mono">单池 ≤ 3.0% · 跳空 ≤ 3.0%</span></div>
         <div class="kv-row"><span>1号路财报避雷</span><span class="mono">美/港股财报前 ≤ 3 天禁开仓</span></div>
         <div class="kv-row"><span>2号路参数冻结铁律</span><span class="badge b-amber">1%偏离 · 30m有效 · TP1.5%/SL2%</span></div>
-        <div class="kv-row"><span>2号路评判终点</span><span class="mono">30 笔成交 或 2027-01-04</span></div>
+        <div class="kv-row"><span>2号路双账本口径</span><span class="mono">v3.7-aligned-15m / v3.7-audit-1m</span></div>
+        <div class="kv-row"><span>2号路评判终点</span><span class="mono">100 笔限价成交平仓</span></div>
       </div>
     </div>
   `;
