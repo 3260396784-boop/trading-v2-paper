@@ -1,8 +1,63 @@
 {
-  "updated_at": "2026-12-31 12:54:54 CST",
-  "updated_epoch": 1798692894,
+  "updated_at": "2026-12-31 13:23:28 CST",
+  "updated_epoch": 1798694608,
   "earnings_updated_epoch": 1798687076,
   "lives": [
+    {
+      "id": 3223934,
+      "ts": 1798694475,
+      "time_cst": "12-31 13:21",
+      "date_cst": "2026-12-31",
+      "title": "",
+      "text": "A股创新药、CRO概念震荡拉升，药康生物、南模生物涨超10%，百普赛斯、智飞生物、神州细胞、近岸蛋白、成都先导、博济医药涨超5%。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223934"
+    },
+    {
+      "id": 3223932,
+      "ts": 1798694194,
+      "time_cst": "12-31 13:16",
+      "date_cst": "2026-12-31",
+      "title": "",
+      "text": "港交所：蚂蚁集团在众安在线的持股比例从6%降至5.93%。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223932"
+    },
+    {
+      "id": 3223931,
+      "ts": 1798694061,
+      "time_cst": "12-31 13:14",
+      "date_cst": "2026-12-31",
+      "title": "交易商协会细化承销定价自律规则 一二级倒挂设5BP上限",
+      "text": "近日，中国银行间市场交易商协会组织召开银行间市场乱象整治暨促进债券市场高质量发展座谈会。据了解会议主要内容，包括债务融资工具发行前确定相关参照估值，一二级倒挂不超过5个基点（BP），单只债券自营、理财投资各自不超过10%等。另外，关于债务融资工具承销发行定价自律承诺有关事项的问答文件对上述内容进行了细化解释。（中证金牛座）",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3223931"
+    },
+    {
+      "id": 3223929,
+      "ts": 1798693495,
+      "time_cst": "12-31 13:04",
+      "date_cst": "2026-12-31",
+      "title": "",
+      "text": "A股铜矿股持续走高，江西铜业、北方铜业午后涨停，洛阳钼业、金诚信、西部矿业此前封板，盛屯矿业、云南铜业、铜陵有色、紫金矿业均涨超7%。",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3223929"
+    },
+    {
+      "id": 3223928,
+      "ts": 1798693023,
+      "time_cst": "12-31 12:57",
+      "date_cst": "2026-12-31",
+      "title": "网易严选、海尔商城、转转等11款应用程序违反订单和收银页面管理相关规定被通报",
+      "text": "12月31日， 中国互联网金融协会发布金融产品网络营销违规活动自律通报（第3期），对网易严选、东方购物、海尔商城、转转、荣耀商城、易捷加油、华住会、当当、羊小咩、宝酷商城、淘多多商城等11款应用程序违反订单和收银页面管理相关规定情况予以通报。（中国互联网金融协会）",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223928"
+    },
     {
       "id": 3223927,
       "ts": 1798692440,
@@ -497,61 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3223861"
-    },
-    {
-      "id": 3223859,
-      "ts": 1798680616,
-      "time_cst": "12-31 09:30",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "中国12月官方制造业PMI 49.5，前值 49.4。",
-      "score": 3,
-      "important": true,
-      "uri": "https://wallstreetcn.com/livenews/3223859"
-    },
-    {
-      "id": 3223858,
-      "ts": 1798680616,
-      "time_cst": "12-31 09:30",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "中国12月官方综合PMI 50.4，前值 50。",
-      "score": 2,
-      "important": true,
-      "uri": "https://wallstreetcn.com/livenews/3223858"
-    },
-    {
-      "id": 3223857,
-      "ts": 1798680616,
-      "time_cst": "12-31 09:30",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "中国12月官方非制造业PMI 50，前值 49.7。",
-      "score": 2,
-      "important": true,
-      "uri": "https://wallstreetcn.com/livenews/3223857"
-    },
-    {
-      "id": 3223856,
-      "ts": 1798680543,
-      "time_cst": "12-31 09:29",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "国债期货开盘，30年期主力合约跌0.32%，10年期主力合约跌0.08%，5年期主力合约跌0.04%，2年期主力合约跌0.01%。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223856"
-    },
-    {
-      "id": 3223855,
-      "ts": 1798680466,
-      "time_cst": "12-31 09:27",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "数据安全概念大幅高开，中新赛克3连板，英方软件、京北方、海量数据涨停，吉大正元、电科数字、达梦数据、国投智能、博睿数据纷纷高开。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223855"
     }
   ],
   "macro_events": [
