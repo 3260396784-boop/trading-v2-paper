@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-31 16:34:58 CST",
-  "cycles": 67,
+  "last_updated": "2026-12-31 17:30:33 CST",
+  "cycles": 68,
   "last_digest_day": "2026-12-31",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": 0.28,
-    "price": 51082.2
+    "chg_4h": -0.68,
+    "price": 50668.7
   },
   "pool_size": 40,
   "pool_top10": [
@@ -36,8 +36,8 @@
         "symbol": "AAVEUSDT",
         "side": "LONG",
         "entry": 96.72,
-        "last_price": 97.0,
-        "price_updated_at": "2026-12-31 16:34:56 CST",
+        "last_price": 96.02,
+        "price_updated_at": "2026-12-31 17:30:31 CST",
         "notional": 250.0,
         "sl": 94.7856,
         "tp": 100.5888,
@@ -63,8 +63,8 @@
         "symbol": "ETHUSDT",
         "side": "LONG",
         "entry": 1652.91,
-        "last_price": 1639.36,
-        "price_updated_at": "2026-12-31 16:34:56 CST",
+        "last_price": 1627.73,
+        "price_updated_at": "2026-12-31 17:30:31 CST",
         "notional": 250.0,
         "sl": 1619.8518000000001,
         "tp": 1719.0264000000002,
@@ -91,7 +91,7 @@
         "side": "LONG",
         "entry": 2.615,
         "last_price": 2.619,
-        "price_updated_at": "2026-12-31 16:34:56 CST",
+        "price_updated_at": "2026-12-31 17:30:31 CST",
         "notional": 250.0,
         "sl": 2.5627,
         "tp": 2.7196000000000002,
@@ -117,8 +117,8 @@
         "symbol": "ZECUSDT",
         "side": "LONG",
         "entry": 1042.73,
-        "last_price": 1045.56,
-        "price_updated_at": "2026-12-31 16:34:56 CST",
+        "last_price": 1038.53,
+        "price_updated_at": "2026-12-31 17:30:31 CST",
         "notional": 250.0,
         "sl": 1021.8754,
         "tp": 1084.4392,
@@ -433,6 +433,10 @@
       {
         "ts": "2026-12-31 16:34",
         "eq": 1359.49
+      },
+      {
+        "ts": "2026-12-31 17:30",
+        "eq": 1353.51
       }
     ],
     "stats": {
@@ -462,7 +466,7 @@
         "side": "SHORT",
         "entry": 2.64115,
         "last_price": 2.619,
-        "price_updated_at": "2026-12-31 16:34:56 CST",
+        "price_updated_at": "2026-12-31 17:30:31 CST",
         "notional": 250.0,
         "sl": 2.693973,
         "tp": 2.60153275,
@@ -756,6 +760,10 @@
       },
       {
         "ts": "2026-12-31 16:34",
+        "eq": 1391.47
+      },
+      {
+        "ts": "2026-12-31 17:30",
         "eq": 1391.47
       }
     ],
@@ -2299,5 +2307,5 @@
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798706098
+  "last_updated_epoch": 1798709433
 }
