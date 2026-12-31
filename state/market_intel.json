@@ -1,8 +1,52 @@
 {
-  "updated_at": "2026-12-31 11:51:06 CST",
-  "updated_epoch": 1798689066,
+  "updated_at": "2026-12-31 12:22:56 CST",
+  "updated_epoch": 1798690976,
   "earnings_updated_epoch": 1798687076,
   "lives": [
+    {
+      "id": 3223922,
+      "ts": 1798690925,
+      "time_cst": "12-31 12:22",
+      "date_cst": "2026-12-31",
+      "title": "联大通过2027年度联合国常规预算",
+      "text": "第81届联合国大会12月30日批准总额约为33.9亿美元的2027年度联合国常规预算，略低于2026年度的34.5亿美元。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3223922"
+    },
+    {
+      "id": 3223921,
+      "ts": 1798690352,
+      "time_cst": "12-31 12:12",
+      "date_cst": "2026-12-31",
+      "title": "恒指今日小幅收涨，全年累跌逾11%",
+      "text": "香港恒生指数收涨0.22%至22,773.48点；本年累跌11.15%，为三年来首次年线下跌。恒生科技指数收涨0.09%，报3528.55点，本年累跌36.03%。",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3223921"
+    },
+    {
+      "id": 3223920,
+      "ts": 1798689824,
+      "time_cst": "12-31 12:03",
+      "date_cst": "2026-12-31",
+      "title": "",
+      "text": "现货白银突破42美元/盎司，日内涨3.75%。",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3223920"
+    },
+    {
+      "id": 3223918,
+      "ts": 1798689071,
+      "time_cst": "12-31 11:51",
+      "date_cst": "2026-12-31",
+      "title": "布油一度涨3.5%，此前报道称特朗普考虑再度大规模打击伊朗",
+      "text": "布伦特原油价格在今年最后一个交易日交投清淡之际一度上涨3.5%，突破每桶87美元。《纽约时报》援引未具名的美国和以色列官员报道，美国总统特朗普正考虑对伊朗发动新一轮大规模军事打击。特朗普政府官员已开会讨论可能采取的行动方案，以色列军方也处于高度戒备状态。不过，目前尚未作出最终决定，任何军事行动的时间和规模也仍不明朗。",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3223918"
+    },
     {
       "id": 3223917,
       "ts": 1798688811,
@@ -508,50 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3223848"
-    },
-    {
-      "id": 3223847,
-      "ts": 1798678880,
-      "time_cst": "12-31 09:01",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "台湾证交所加权股价指数盘初下跌1.3%至38,569.11点。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223847"
-    },
-    {
-      "id": 3223846,
-      "ts": 1798678844,
-      "time_cst": "12-31 09:00",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "内盘商品期货开盘，甲醇跌超3%，沪银跌近3%，SC原油跌超2%，钯、20号胶、橡胶跌近2%，沪锡、合成橡胶、纯苯、沪铝、乙二醇、沪锌跌超1%。红枣、不锈钢（SS）、焦煤涨超1%，国际铜、苹果涨近1%。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223846"
-    },
-    {
-      "id": 3223845,
-      "ts": 1798678801,
-      "time_cst": "12-31 09:00",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "富时中国A50指数期货盘初跌0.39%，上一个交易日夜盘收跌0.43%。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3223845"
-    },
-    {
-      "id": 3223844,
-      "ts": 1798678800,
-      "time_cst": "12-31 09:00",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "中国11月Swift人民币在全球支付中占比 3.62%，前值 2.95%。",
-      "score": 2,
-      "important": true,
-      "uri": "https://wallstreetcn.com/livenews/3223844"
     }
   ],
   "macro_events": [

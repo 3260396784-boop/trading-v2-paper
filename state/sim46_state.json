@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2026-12-31 11:17:56 CST",
-  "cycles": 62,
+  "last_updated": "2026-12-31 12:22:56 CST",
+  "cycles": 63,
   "last_digest_day": "2026-12-31",
   "btc_ctx": {
     "trend": "UP",
-    "chg_4h": 2.78,
-    "price": 50854.9
+    "chg_4h": 2.26,
+    "price": 51303.1
   },
   "pool_size": 40,
   "pool_top10": [
@@ -36,8 +36,8 @@
         "symbol": "TAOUSDT",
         "side": "LONG",
         "entry": 155.82,
-        "last_price": 155.87,
-        "price_updated_at": "2026-12-31 11:17:54 CST",
+        "last_price": 155.26,
+        "price_updated_at": "2026-12-31 12:22:55 CST",
         "notional": 250.0,
         "sl": 152.7036,
         "tp": 162.0528,
@@ -63,8 +63,8 @@
         "symbol": "AAVEUSDT",
         "side": "LONG",
         "entry": 96.72,
-        "last_price": 98.2,
-        "price_updated_at": "2026-12-31 11:17:54 CST",
+        "last_price": 98.03,
+        "price_updated_at": "2026-12-31 12:22:55 CST",
         "notional": 250.0,
         "sl": 94.7856,
         "tp": 100.5888,
@@ -90,8 +90,8 @@
         "symbol": "ETHUSDT",
         "side": "LONG",
         "entry": 1652.91,
-        "last_price": 1641.23,
-        "price_updated_at": "2026-12-31 11:17:54 CST",
+        "last_price": 1647.76,
+        "price_updated_at": "2026-12-31 12:22:55 CST",
         "notional": 250.0,
         "sl": 1619.8518000000001,
         "tp": 1719.0264000000002,
@@ -117,8 +117,8 @@
         "symbol": "NEARUSDT",
         "side": "LONG",
         "entry": 2.615,
-        "last_price": 2.67,
-        "price_updated_at": "2026-12-31 11:17:54 CST",
+        "last_price": 2.637,
+        "price_updated_at": "2026-12-31 12:22:55 CST",
         "notional": 250.0,
         "sl": 2.5627,
         "tp": 2.7196000000000002,
@@ -413,6 +413,10 @@
       {
         "ts": "2026-12-31 11:17",
         "eq": 1372.4
+      },
+      {
+        "ts": "2026-12-31 12:22",
+        "eq": 1368.81
       }
     ],
     "stats": {
@@ -441,8 +445,8 @@
         "symbol": "NEARUSDT",
         "side": "SHORT",
         "entry": 2.64115,
-        "last_price": 2.67,
-        "price_updated_at": "2026-12-31 11:17:54 CST",
+        "last_price": 2.637,
+        "price_updated_at": "2026-12-31 12:22:55 CST",
         "notional": 250.0,
         "sl": 2.693973,
         "tp": 2.60153275,
@@ -717,6 +721,10 @@
       {
         "ts": "2026-12-31 11:17",
         "eq": 1386.64
+      },
+      {
+        "ts": "2026-12-31 12:22",
+        "eq": 1389.77
       }
     ],
     "stats": {
@@ -2219,5 +2227,5 @@
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798687076
+  "last_updated_epoch": 1798690976
 }
