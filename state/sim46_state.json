@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2027-01-01 02:33:14 CST",
-  "cycles": 79,
+  "last_updated": "2027-01-01 03:26:22 CST",
+  "cycles": 80,
   "last_digest_day": "2026-12-31",
   "btc_ctx": {
     "trend": "DOWN",
-    "chg_4h": -3.57,
-    "price": 49188.0
+    "chg_4h": -3.18,
+    "price": 49224.6
   },
   "pool_size": 40,
   "pool_top10": [
@@ -36,8 +36,8 @@
         "symbol": "SOLUSDT",
         "side": "SHORT",
         "entry": 60.98,
-        "last_price": 59.29,
-        "price_updated_at": "2027-01-01 02:33:11 CST",
+        "last_price": 59.33,
+        "price_updated_at": "2027-01-01 03:26:20 CST",
         "notional": 250.0,
         "sl": 62.1996,
         "tp": 58.5408,
@@ -63,8 +63,8 @@
         "symbol": "BTCUSDT",
         "side": "SHORT",
         "entry": 49441.7,
-        "last_price": 49188.0,
-        "price_updated_at": "2027-01-01 02:33:11 CST",
+        "last_price": 49224.6,
+        "price_updated_at": "2027-01-01 03:26:20 CST",
         "notional": 250.0,
         "sl": 50430.534,
         "tp": 47464.03199999999,
@@ -90,8 +90,8 @@
         "symbol": "STRKUSDT",
         "side": "SHORT",
         "entry": 0.07536,
-        "last_price": 0.0756,
-        "price_updated_at": "2027-01-01 02:33:11 CST",
+        "last_price": 0.07426,
+        "price_updated_at": "2027-01-01 03:26:20 CST",
         "notional": 250.0,
         "sl": 0.0768672,
         "tp": 0.0723456,
@@ -117,8 +117,8 @@
         "symbol": "ETHUSDT",
         "side": "SHORT",
         "entry": 1580.55,
-        "last_price": 1582.93,
-        "price_updated_at": "2027-01-01 02:33:11 CST",
+        "last_price": 1583.17,
+        "price_updated_at": "2027-01-01 03:26:20 CST",
         "notional": 250.0,
         "sl": 1612.161,
         "tp": 1517.328,
@@ -482,6 +482,10 @@
       {
         "ts": "2027-01-01 02:33",
         "eq": 1345.79
+      },
+      {
+        "ts": "2027-01-01 03:26",
+        "eq": 1349.85
       }
     ],
     "stats": {
@@ -821,6 +825,10 @@
       },
       {
         "ts": "2027-01-01 02:33",
+        "eq": 1379.0
+      },
+      {
+        "ts": "2027-01-01 03:26",
         "eq": 1379.0
       }
     ],
@@ -2526,5 +2534,5 @@
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798741994
+  "last_updated_epoch": 1798745182
 }
