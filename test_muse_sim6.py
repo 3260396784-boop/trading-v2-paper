@@ -14,6 +14,8 @@ from muse_sim6 import (
     check_limit_fill_15m_muse,
     check_limit_fill_strict_1m,
     check_position_exit,
+    compute_and_validate_offset,
+    compute_dual_book_divergence,
     compute_sim6_book_metrics,
     compute_sim6_tp_sl,
     determine_sim4_mode,
@@ -281,6 +283,80 @@ def test_tier_and_cost_gate_classification():
     assert st["book_versions"]["sim6_1m"] == BOOK_VERSION_1M
 
 
+def test_case_7_offset_validation_and_invalid_isolation():
+    # Checklist Item 1: +1% / -1% valid; 0.2% invalid and isolated from clean metrics
+    off_l, ok_l = compute_and_validate_offset("LONG", 100.0, 101.0)
+    assert abs(off_l - 1.0) < 1e-6 and ok_l is True
+    off_s, ok_s = compute_and_validate_offset("SHORT", 100.0, 99.0)
+    assert abs(off_s - (-1.0)) < 1e-6 and ok_s is True
+    off_bad, ok_bad = compute_and_validate_offset("SHORT", 12.2044, 12.18)
+    assert ok_bad is False and abs(off_bad - (-0.20)) < 0.02
+
+    st = init_state()
+    trades = [
+        {"book": "sim6_15m", "limit_fill": True, "symbol": "AVAXUSDT", "offset_valid": False,
+         "gross_pnl": 3.75, "fee_in": 0.125, "fee_out": 0.125, "net_pnl_after_all_fees": 3.50},
+        {"book": "sim6_15m", "limit_fill": True, "symbol": "BTCUSDT", "offset_valid": True,
+         "gross_pnl": -5.0, "fee_in": 0.125, "fee_out": 0.125, "net_pnl_after_all_fees": -5.25},
+    ]
+    m = compute_sim6_book_metrics(st["sim6_15m"], trades, "sim6_15m", "15m_touch", BOOK_VERSION_15M)
+    assert m["invalid_offset_count"] == 1
+    assert m["closed_sample"] == 1 and abs(m["net_pnl"] - (-5.25)) < 1e-6
+
+
+def test_case_8_31min_pending_auto_expires():
+    # Checklist Item 2: 31-minute-old untouched pending order MUST become EXPIRED
+    placed = 1_700_000_000
+    now_ep = placed + 31 * 60
+    ord6 = build_sim6_pending_order("SHORT", 100.0, "WLDUSDT", 250.0, 5.0, "mid", placed, {}, fill_model="strict_1m")
+    assert ord6["expires_epoch"] == placed + 1800
+    k1m_untouched = [
+        {"open_time": (placed + m * 60) * 1000, "close_time": (placed + m * 60 + 59) * 1000,
+         "open": 100.0, "high": 100.5, "low": 99.3, "close": 100.1}
+        for m in range(1, 32)
+    ]
+    st_1m, fe_1m = check_limit_fill_strict_1m(ord6, k1m_untouched, now_epoch=now_ep)
+    assert st_1m == "EXPIRED" and fe_1m is None
+
+    st = init_state()
+    st["sim6_1m"]["pending_orders"].append(ord6)
+    m_stale = compute_sim6_book_metrics(st["sim6_1m"], [], "sim6_1m", "strict_1m", BOOK_VERSION_1M, data_updated_epoch=now_ep)
+    assert m_stale["stale_pending_count"] == 1
+    st["sim6_1m"]["pending_orders"] = []
+    st["sim6_1m"]["stats"]["orders_expired"] += 1
+    m_clean = compute_sim6_book_metrics(st["sim6_1m"], [], "sim6_1m", "strict_1m", BOOK_VERSION_1M, data_updated_epoch=now_ep)
+    assert m_clean["stale_pending_count"] == 0 and m_clean["orders_expired"] == 1
+
+
+def test_case_9_15m_vs_1m_independent_divergence():
+    # Checklist Item 6: Containing 15m bar touched limit BEFORE placed_epoch,
+    # while post-signal 1m bars never touched -> 15m FILLS, 1m EXPIRES, divergence table catches it!
+    placed = 1_700_000_500
+    ord15 = build_sim6_pending_order("LONG", 100.0, "STRKUSDT", 250.0, 5.0, "mid", placed, {}, signal_id="STRKUSDT_1", fill_model="15m_touch")
+    ord1m = build_sim6_pending_order("LONG", 100.0, "STRKUSDT", 250.0, 5.0, "mid", placed, {}, signal_id="STRKUSDT_1", fill_model="strict_1m")
+
+    k15 = [{"open_time": (placed - 400) * 1000, "close_time": (placed + 499) * 1000, "open": 100.0, "high": 101.5, "low": 99.5, "close": 100.1}]
+    k1m = [
+        {"open_time": (placed - 120) * 1000, "close_time": (placed - 61) * 1000, "open": 100.0, "high": 101.5, "low": 99.8, "close": 100.0},
+        {"open_time": (placed + 60) * 1000, "close_time": (placed + 119) * 1000, "open": 100.0, "high": 100.7, "low": 99.8, "close": 100.2},
+    ]
+    st15, fe15 = check_limit_fill_15m_muse(ord15, k15, now_epoch=placed + 1900)
+    st1m, fe1m = check_limit_fill_strict_1m(ord1m, k1m, now_epoch=placed + 1900)
+    assert st15 == "FILLED" and fe15 == placed - 400
+    assert st1m == "EXPIRED" and fe1m is None
+
+    div = compute_dual_book_divergence([{
+        "signal_id": "STRKUSDT_1",
+        "signal_time": "2027-01-01 04:00:00 CST",
+        "symbol": "STRKUSDT",
+        "book_15m": {"fill_status": "filled", "is_closed": False},
+        "book_1m": {"fill_status": "expired", "is_closed": False},
+    }])
+    assert div["filled_15m_not_1m_count"] == 1
+    assert div["filled_1m_not_15m_count"] == 0
+    assert div["total_divergent_count"] == 1
+
+
 if __name__ == "__main__":
     test_case_1_limit_and_tp_sl_prices()
     test_case_2_dual_fee_accounting()
@@ -288,4 +364,7 @@ if __name__ == "__main__":
     test_case_4_sim6_duplicate_skip()
     test_case_5_lookahead_and_dual_fill_models()
     test_tier_and_cost_gate_classification()
-    print("ALL 6 v3.7 ACCEPTANCE TEST SUITES PASSED!")
+    test_case_7_offset_validation_and_invalid_isolation()
+    test_case_8_31min_pending_auto_expires()
+    test_case_9_15m_vs_1m_independent_divergence()
+    print("ALL 9 v3.7 ACCEPTANCE TEST SUITES PASSED!")

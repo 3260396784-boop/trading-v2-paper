@@ -209,6 +209,18 @@ def has_active_sim6_symbol(book: Dict, symbol: str) -> Optional[str]:
     return None
 
 
+def compute_and_validate_offset(sim4_side: str, signal_entry: float, limit_price: float) -> Tuple[float, bool]:
+    """
+    Checklist Item 1: Compute signed limit offset % = (limit / signal_entry - 1) * 100%.
+    Valid iff within +/-0.01 percentage points of +1.0% (#4 LONG -> #6 SHORT) or -1.0% (#4 SHORT -> #6 LONG).
+    """
+    if signal_entry <= 0:
+        return 0.0, False
+    off_pct = round((limit_price / signal_entry - 1.0) * 100.0, 4)
+    expected = 1.0 if sim4_side == "LONG" else -1.0
+    return off_pct, abs(off_pct - expected) <= 0.01
+
+
 def build_sim6_pending_order(
     sim4_side: str,
     sim4_entry: float,
@@ -230,12 +242,15 @@ def build_sim6_pending_order(
         side = "LONG"
         limit_px = round(sim4_entry * 0.99, 10)
     expires_epoch = int(placed_epoch) + 1800
+    offset_pct, offset_valid = compute_and_validate_offset(sim4_side, sim4_entry, limit_px)
     return {
         "signal_id": signal_id,
         "symbol": symbol,
         "side": side,
         "limit": limit_px,
         "signal_entry": sim4_entry,
+        "offset_pct": offset_pct,
+        "offset_valid": offset_valid,
         "notional": notional,
         "risk": risk,
         "tier": tier,
@@ -382,10 +397,13 @@ def check_position_exit(pos: Dict, klines: List[Dict]) -> Optional[Dict]:
             exit_px = sl if hit_sl else tp
             exit_epoch = max(opened_ep + 1, int(bar["close_time"] // 1000))
             hold_min = max(1, int((exit_epoch - opened_ep) // 60))
+            exit_kline_open_ep = int(bar["open_time"] // 1000)
             return {
                 "reason": reason,
                 "exit_price": exit_px,
                 "exit_epoch": exit_epoch,
+                "exit_kline_open_epoch": exit_kline_open_ep,
+                "exit_kline_open_time": cst_str(exit_kline_open_ep),
                 "hold_min": hold_min,
                 "mfe_pct": round(mfe_pct, 2),
                 "mae_pct": round(mae_pct, 2),
@@ -512,6 +530,7 @@ def _empty_book_ledger_entry(fill_model: str) -> Dict:
         "skip_reason": "",
         "filled_at": "",
         "filled_epoch": None,
+        "fill_kline_open_time": "",
         "detected_fill_time": "",
         "fill_minus_signal_min": None,
         "expired_at": "",
@@ -520,6 +539,7 @@ def _empty_book_ledger_entry(fill_model: str) -> Dict:
         "sl": None,
         "exit_at": "",
         "exit_epoch": None,
+        "exit_kline_open_time": "",
         "exit_price": None,
         "exit_reason": "",
         "is_closed": False,
@@ -716,17 +736,21 @@ def dispatch_signal_to_sim6_books(
 
     sim6_side = "SHORT" if sig_side == "LONG" else "LONG"
     sim6_limit = round(entry_px * (1.01 if sig_side == "LONG" else 0.99), 10)
+    offset_pct, offset_valid = compute_and_validate_offset(sig_side, entry_px, sim6_limit)
 
     ledger_row = {
         "signal_id": signal_id,
         "signal_time": sig_ts_str,
         "signal_epoch": int(now_epoch),
         "symbol": sym,
+        "universe_rank": sig.get("universe_rank") or entry_ctx.get("universe_rank"),
         "sim4_side": sig_side,
         "sim4_entry": entry_px,
         "sim4_opened": sim4_opened,
         "sim6_side": sim6_side,
         "sim6_limit": sim6_limit,
+        "offset_pct": offset_pct,
+        "offset_valid": offset_valid,
         "placed_at": sig_ts_str,
         "expires_at": cst_str(expires_ep),
         "expires_epoch": expires_ep,
@@ -737,6 +761,8 @@ def dispatch_signal_to_sim6_books(
         "is_wild": bool(sig.get("is_wild")),
         "chg_1h_pct": entry_ctx.get("chg_1h_pct"),
         "chg_15m_pct": entry_ctx.get("chg_15m_pct"),
+        "kline_1h_open_time": entry_ctx.get("kline_1h_open_time", ""),
+        "kline_15m_open_time": entry_ctx.get("kline_15m_open_time", ""),
         "btc_4h_pct": entry_ctx.get("btc_4h_pct"),
         "btc_trend": entry_ctx.get("btc_trend"),
         "corr_48h": entry_ctx.get("corr_48h"),
@@ -784,19 +810,81 @@ def dispatch_signal_to_sim6_books(
     return ledger_row, events
 
 
+def compute_dual_book_divergence(signal_ledger: List[Dict]) -> Dict:
+    """
+    Checklist Item 6: Explicitly audit differences between v3.7-aligned-15m and v3.7-audit-1m
+    operating on the exact same #4 signal_id stream.
+    """
+    filled_15m_not_1m = []
+    filled_1m_not_15m = []
+    both_filled_diff_exit = []
+    divergent_rows = []
+    net_15m = 0.0
+    net_1m = 0.0
+
+    for row in signal_ledger or []:
+        b15 = row.get("book_15m") or {}
+        b1 = row.get("book_1m") or {}
+        st15 = b15.get("fill_status", "pending")
+        st1 = b1.get("fill_status", "pending")
+        sid = row.get("signal_id", "")
+        sym = row.get("symbol", "")
+        if b15.get("is_closed") and b15.get("net_pnl_after_all_fees") is not None:
+            net_15m += float(b15["net_pnl_after_all_fees"])
+        if b1.get("is_closed") and b1.get("net_pnl_after_all_fees") is not None:
+            net_1m += float(b1["net_pnl_after_all_fees"])
+
+        reason = None
+        if st15 == "filled" and st1 != "filled":
+            filled_15m_not_1m.append(sid)
+            reason = f"15m成交但1m为{st1}"
+        elif st1 == "filled" and st15 != "filled":
+            filled_1m_not_15m.append(sid)
+            reason = f"1m成交但15m为{st15}"
+        elif st15 == "filled" and st1 == "filled" and b15.get("is_closed") and b1.get("is_closed"):
+            if b15.get("exit_reason") != b1.get("exit_reason"):
+                both_filled_diff_exit.append(sid)
+                reason = f"双成但出场不同(15m:{b15.get('exit_reason')} vs 1m:{b1.get('exit_reason')})"
+
+        if reason:
+            divergent_rows.append({
+                "signal_id": sid,
+                "signal_time": row.get("signal_time", ""),
+                "symbol": sym,
+                "reason": reason,
+                "st_15m": st15,
+                "st_1m": st1,
+                "pnl_15m": b15.get("net_pnl_after_all_fees"),
+                "pnl_1m": b1.get("net_pnl_after_all_fees"),
+            })
+
+    return {
+        "filled_15m_not_1m_count": len(filled_15m_not_1m),
+        "filled_1m_not_15m_count": len(filled_1m_not_15m),
+        "both_filled_diff_exit_count": len(both_filled_diff_exit),
+        "total_divergent_count": len(divergent_rows),
+        "net_pnl_15m": round(net_15m, 2),
+        "net_pnl_1m": round(net_1m, 2),
+        "net_pnl_diff_15m_minus_1m": round(net_15m - net_1m, 2),
+        "divergent_rows": divergent_rows[:50],
+    }
+
+
 def compute_sim6_book_metrics(
     book_state: Dict,
     trades: List[Dict],
     book_key: str,
     fill_model: str,
     ledger_version: str,
+    data_updated_epoch: Optional[int] = None,
 ) -> Dict:
     """
-    Section 4.2 exact dual-fee metrics for ONE isolated #6 book (never mix 15m and 1m!).
-    Uses net_pnl_after_all_fees = gross_pnl - fee_in - fee_out for win/loss, Net PnL,
-    Expectancy, PF, RR, MaxDD, and 95% CI.
+    Section 4.2 + Checklist Items 1, 2, 4 exact dual-fee metrics for ONE isolated #6 book.
+    Excludes any invalid_offset trade from clean sample and exposes full cash reconciliation.
     """
-    book_trades = [t for t in trades if t.get("book") == book_key and t.get("limit_fill") is True]
+    all_book_trades = [t for t in trades if t.get("book") == book_key and t.get("limit_fill") is True]
+    invalid_offset_trades = [t for t in all_book_trades if t.get("offset_valid") is False or t.get("fill_status") == "invalid_offset"]
+    book_trades = [t for t in all_book_trades if t.get("offset_valid") is not False and t.get("fill_status") != "invalid_offset"]
     n = len(book_trades)
 
     def _dual_pnl(t: Dict) -> float:
@@ -814,6 +902,10 @@ def compute_sim6_book_metrics(
     pnl_exit_fee_sum = round(
         sum(float(t.get("pnl_after_exit_fee", t.get("pnl", 0.0))) for t in book_trades), 2
     )
+    gross_pnl_closed = round(sum(float(t.get("gross_pnl") or 0.0) for t in all_book_trades), 4)
+    fee_in_closed = round(sum(float(t.get("fee_in") or 0.0) for t in all_book_trades), 4)
+    fee_out_closed = round(sum(float(t.get("fee_out") or 0.0) for t in all_book_trades), 4)
+    funding_closed = 0.0
     gross_w = sum(wins)
     gross_l = abs(sum(losses))
     avg_w = gross_w / len(wins) if wins else 0.0
@@ -858,15 +950,18 @@ def compute_sim6_book_metrics(
     fill_rate = round(filled / placed * 100.0, 1) if placed > 0 else 0.0
     expired_rate = round(expired / placed * 100.0, 1) if placed > 0 else 0.0
 
+    pends = book_state.get("pending_orders") or []
+    ref_ep = int(data_updated_epoch) if data_updated_epoch else int(time.time())
+    stale_pending_count = sum(1 for o in pends if int(o.get("expires_epoch") or 0) <= ref_ep)
+
     cash = float(book_state.get("cash", init_eq))
     mtm_eq = round(mark_to_market_equity(book_state), 2)
     open_upnl = round(mtm_eq - cash, 2)
-    fee_in_closed = round(sum(float(t.get("fee_in") or 0.0) for t in book_trades), 4)
     fee_in_open = round(sum(float(p.get("fee_in") or 0.0) for p in (book_state.get("positions") or {}).values()), 4)
     total_fee_in = round(fee_in_closed + fee_in_open, 4)
-    # Exact dual-fee cash equation: init_eq + net_pnl_closed - fee_in_open + open_upnl == mtm_eq
-    exact_net_closed = sum(pnls)
-    reconcile_diff = round((init_eq + exact_net_closed - fee_in_open + open_upnl) - mtm_eq, 2)
+    # Exact 7-item cash equation: init_eq + gross_pnl_closed - fee_in_closed - fee_out_closed - fee_in_open + open_upnl - funding == mtm_eq
+    all_net_closed = sum(_dual_pnl(t) for t in all_book_trades)
+    reconcile_diff = round((init_eq + all_net_closed - fee_in_open + open_upnl - funding_closed) - mtm_eq, 2)
 
     # Lookahead / time-order audit
     pre_signal_15m_bars = 0
@@ -901,9 +996,11 @@ def compute_sim6_book_metrics(
         "orders_filled": filled,
         "orders_expired": expired,
         "orders_skipped_dup": skipped_dup,
+        "invalid_offset_count": len(invalid_offset_trades),
+        "stale_pending_count": stale_pending_count,
         "fill_rate_pct": fill_rate,
         "expired_rate_pct": expired_rate,
-        "pending_now": len(book_state.get("pending_orders") or []),
+        "pending_now": len(pends),
         "open_now": len(book_state.get("positions") or {}),
         "closed_sample": n,
         "closed_progress_pct": round(min(100.0, n / EVAL_TARGET_TRADES * 100.0), 1),
@@ -913,7 +1010,8 @@ def compute_sim6_book_metrics(
         "win_rate_pct": wr,
         "breakeven_wr_pct": 58.6,
         "net_pnl": net_pnl,  # dual-fee net_pnl_after_all_fees
-        "net_pnl_exact": round(exact_net_closed, 4),
+        "net_pnl_exact": round(sum(pnls), 4),
+        "gross_pnl_closed": gross_pnl_closed,
         "pnl_after_exit_fee": pnl_exit_fee_sum,
         "expectancy_u": exp_u,
         "ci95_low": ci95_low,
@@ -926,8 +1024,10 @@ def compute_sim6_book_metrics(
         "cash": round(cash, 2),
         "open_upnl": open_upnl,
         "mtm_eq": mtm_eq,
-        "fee_in_closed": round(fee_in_closed, 4),
-        "fee_in_open": round(fee_in_open, 4),
+        "fee_in_closed": fee_in_closed,
+        "fee_out_closed": fee_out_closed,
+        "funding_closed": funding_closed,
+        "fee_in_open": fee_in_open,
         "total_fee_in": total_fee_in,
         "reconcile_diff": reconcile_diff,
         "pre_signal_15m_bars": pre_signal_15m_bars,
@@ -1175,6 +1275,232 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
                 return
 
     # ==========================================================================
+    # Helper for BOTH #6 Books (used BEFORE #4 scan to expire/fill stale orders first,
+    # and AFTER #4 scan to process newly placed orders!)
+    # ==========================================================================
+    def _process_sim6_book(
+        book_key: str,
+        fill_model: str,
+        ledger_sub_key: str,
+        book_version: str,
+    ) -> None:
+        book = state[book_key]
+        book_tag = "15m主" if book_key == "sim6_15m" else "1m审"
+
+        def _try_close_pos(pkey: str, pos: Dict) -> bool:
+            sym_p = pos["symbol"]
+            try:
+                if fill_model == "strict_1m":
+                    klines = fetch_klines_paginated(sym_p, "1m", start_time_ms=int(pos["opened_epoch"]) * 1000, max_pages=12)
+                else:
+                    klines = fetch_klines(sym_p, "15m", limit=1000, start_time_ms=int(pos["opened_epoch"]) * 1000)
+            except RateLimitError as e:
+                log_line(f"[RATE LIMIT] #6({book_tag}) exit check {sym_p}: {e}")
+                return False
+            except Exception as exc:
+                log_line(f"[WARN] #6({book_tag}) exit fetch failed {sym_p}: {exc}")
+                return False
+
+            ex = check_position_exit(pos, klines)
+            if not ex:
+                return False
+
+            pinfo = calc_close_pnl_full(pos["side"], pos["entry"], ex["exit_price"], pos["notional"], fee_in=pos.get("fee_in"))
+            book["cash"] += pinfo["_gross_raw"] - pinfo["_fee_out_raw"]
+            net_all = pinfo["net_pnl_after_all_fees"]
+            book["day_realized"] = round(float(book.get("day_realized", 0.0)) + net_all, 4)
+            book["stats"]["closed_trades"] += 1
+            book["stats"]["net_pnl"] = round(float(book["stats"].get("net_pnl", 0.0)) + net_all, 4)
+            book["stats"]["pnl_after_exit_fee"] = round(float(book["stats"].get("pnl_after_exit_fee", 0.0)) + pinfo["pnl_after_exit_fee"], 2)
+            if net_all > 0:
+                book["stats"]["wins"] += 1
+                book["stats"]["gross_win"] = round(float(book["stats"].get("gross_win", 0.0)) + net_all, 4)
+            else:
+                book["stats"]["losses"] += 1
+                book["stats"]["gross_loss"] = round(float(book["stats"].get("gross_loss", 0.0)) + abs(net_all), 4)
+
+            review = build_chinese_review(book_key, pos, ex, pinfo, btc_ctx)
+            close_ts_str = cst_str(ex["exit_epoch"])
+            append_trade_jsonl({
+                "ledger_version": book_version,
+                "book": book_key,
+                "limit_fill": True,
+                "fill_model": fill_model,
+                "signal_id": pos.get("signal_id", ""),
+                "symbol": sym_p,
+                "side": pos["side"],
+                "tier": pos["tier"],
+                "mode": pos.get("mode", "normal"),
+                "offset_pct": pos.get("offset_pct"),
+                "offset_valid": pos.get("offset_valid", True),
+                "notional": pos["notional"],
+                "risk": pos["risk"],
+                "limit_price": pos["entry"],
+                "entry": pos["entry"],
+                "entry_price": pos["entry"],
+                "tp": pos["tp"],
+                "sl": pos["sl"],
+                "exit": ex["exit_price"],
+                "exit_price": ex["exit_price"],
+                "exit_reason": ex["reason"],
+                "reason": ex["reason"],
+                "fee_in": pinfo["fee_in"],
+                "fee_out": pinfo["fee_out"],
+                "gross_pnl": pinfo["gross_pnl"],
+                "pnl_after_exit_fee": pinfo["pnl_after_exit_fee"],
+                "net_pnl_after_all_fees": net_all,
+                "pnl": net_all,
+                "placed_at": pos.get("placed_at", ""),
+                "signal_epoch": pos.get("signal_epoch"),
+                "opened_at": pos["opened_at"],
+                "filled_at": pos["opened_at"],
+                "filled_epoch": pos["opened_epoch"],
+                "fill_kline_open_time": pos.get("fill_kline_open_time", pos["opened_at"]),
+                "fill_minus_signal_min": pos.get("fill_minus_signal_min"),
+                "closed_at": close_ts_str,
+                "exit_at": close_ts_str,
+                "exit_epoch": ex["exit_epoch"],
+                "exit_kline_open_time": ex.get("exit_kline_open_time", ""),
+                "hold_min": ex["hold_min"],
+                "mfe_pct": ex["mfe_pct"],
+                "mae_pct": ex["mae_pct"],
+                "entry_ctx": pos.get("entry_ctx", {}),
+                "review": review,
+            })
+            _update_ledger_sub(
+                pos.get("signal_id"),
+                ledger_sub_key,
+                exit_at=close_ts_str,
+                exit_epoch=ex["exit_epoch"],
+                exit_kline_open_time=ex.get("exit_kline_open_time", ""),
+                exit_price=ex["exit_price"],
+                exit_reason=ex["reason"],
+                is_closed=True,
+                fee_out=pinfo["fee_out"],
+                gross_pnl=pinfo["gross_pnl"],
+                pnl_after_exit_fee=pinfo["pnl_after_exit_fee"],
+                net_pnl_after_all_fees=net_all,
+                hold_min=ex["hold_min"],
+                mfe_pct=ex["mfe_pct"],
+                mae_pct=ex["mae_pct"],
+            )
+            state["recent_reviews"] = (state.get("recent_reviews", []) + [review])[-40:]
+            events.append((close_ts_str[:16], f"#6({book_tag}) 平仓 {sym_p} {pos['side']} {ex['reason']} 净=${net_all:+.2f}"))
+            del book["positions"][pkey]
+            return True
+
+        # 1. Check exits for open positions
+        for pkey in list((book.get("positions") or {}).keys()):
+            _try_close_pos(pkey, book["positions"][pkey])
+
+        # 2. Check pending orders (with offset validation & guaranteed 30m expiry)
+        still_pending = []
+        for order in book.get("pending_orders") or []:
+            sym = order["symbol"]
+            if order.get("offset_valid") is False:
+                _update_ledger_sub(
+                    order.get("signal_id"),
+                    ledger_sub_key,
+                    fill_status="invalid_offset",
+                    skip_reason=f"偏移异常({order.get('offset_pct')}%!=±1%)",
+                )
+                continue
+            try:
+                if fill_model == "strict_1m":
+                    k_fill = fetch_klines(sym, "1m", limit=45, start_time_ms=int(order["placed_epoch"]) * 1000)
+                    status, fill_epoch = check_limit_fill_strict_1m(order, k_fill, now_epoch)
+                else:
+                    start_15m_ms = ((int(order["placed_epoch"]) // 900) - 1) * 900 * 1000
+                    k_fill = fetch_klines(sym, "15m", limit=10, start_time_ms=start_15m_ms)
+                    status, fill_epoch = check_limit_fill_15m_muse(order, k_fill, now_epoch)
+            except RateLimitError as e:
+                log_line(f"[RATE LIMIT] #6({book_tag}) pending check {sym}: {e}")
+                still_pending.append(order)
+                continue
+            except Exception:
+                still_pending.append(order)
+                continue
+
+            if status == "FILLED" and fill_epoch is not None:
+                limit_px = float(order["limit"])
+                tp6, sl6 = compute_sim6_tp_sl(order["side"], limit_px)
+                fee_in = float(order["notional"]) * FEE_RATE_PER_SIDE
+                book["cash"] -= fee_in
+                book["stats"]["orders_filled"] += 1
+                pkey = f"{sym}#{fill_epoch}"
+                while pkey in book["positions"]:
+                    pkey += "_2"
+                last_px = float(ticker_map.get(sym, {}).get("lastPrice", limit_px))
+                fill_ts_str = cst_str(fill_epoch)
+                detect_ts_str = cst_str(now_epoch)
+                delta_min = round((fill_epoch - int(order["placed_epoch"])) / 60.0, 1)
+                new_pos = {
+                    "signal_id": order.get("signal_id", ""),
+                    "symbol": sym,
+                    "side": order["side"],
+                    "entry": limit_px,
+                    "last_price": last_px,
+                    "price_updated_at": detect_ts_str,
+                    "notional": order["notional"],
+                    "sl": sl6,
+                    "tp": tp6,
+                    "risk": order["risk"],
+                    "tier": order["tier"],
+                    "mode": order.get("mode", "normal"),
+                    "offset_pct": order.get("offset_pct"),
+                    "offset_valid": order.get("offset_valid", True),
+                    "fill_model": fill_model,
+                    "fee_in": round(fee_in, 4),
+                    "placed_at": order.get("placed_at", ""),
+                    "signal_epoch": int(order["placed_epoch"]),
+                    "opened_at": fill_ts_str,
+                    "opened_epoch": int(fill_epoch),
+                    "fill_kline_open_time": fill_ts_str,
+                    "detected_at": detect_ts_str,
+                    "fill_minus_signal_min": delta_min,
+                    "entry_ctx": order.get("entry_ctx", {}),
+                    "limit_fill": True,
+                }
+                book["positions"][pkey] = new_pos
+                _update_ledger_sub(
+                    order.get("signal_id"),
+                    ledger_sub_key,
+                    fill_status="filled",
+                    filled_at=fill_ts_str,
+                    filled_epoch=int(fill_epoch),
+                    fill_kline_open_time=fill_ts_str,
+                    detected_fill_time=detect_ts_str,
+                    fill_minus_signal_min=delta_min,
+                    entry_price=limit_px,
+                    tp=tp6,
+                    sl=sl6,
+                    fee_in=round(fee_in, 4),
+                )
+                events.append((
+                    fill_ts_str[:16],
+                    f"#6({book_tag}) 成交 {sym} {order['side']}@{limit_px:.4f} (TP:{tp6:.4f} SL:{sl6:.4f}｜时差{delta_min:+.1f}m)",
+                ))
+                min_wait = 60 if fill_model == "strict_1m" else 900
+                if now_epoch - int(fill_epoch) >= min_wait:
+                    _try_close_pos(pkey, new_pos)
+            elif status == "EXPIRED":
+                book["stats"]["orders_expired"] += 1
+                _update_ledger_sub(
+                    order.get("signal_id"),
+                    ledger_sub_key,
+                    fill_status="expired",
+                    expired_at=order.get("expires_at") or cst_str(order["expires_epoch"]),
+                )
+                events.append((ts_short, f"#6({book_tag}) 过期跳过 {sym} {order['side']}@{order['limit']:.4f}"))
+            else:
+                still_pending.append(order)
+        book["pending_orders"] = still_pending
+
+    # Checklist Item 2: Expire/fill existing #6 pending orders BEFORE scanning new #4 signals
+    _process_sim6_book("sim6_15m", "15m_touch", "book_15m", BOOK_VERSION_15M)
+    _process_sim6_book("sim6_1m", "strict_1m", "book_1m", BOOK_VERSION_1M)
+
+    # ==========================================================================
     # PHASE A: #4 Signal Source (Exits -> Circuit Breaker -> Mode -> ALWAYS Scan)
     # ==========================================================================
     s4 = state["sim4"]
@@ -1252,7 +1578,7 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
     state["sim4_mode"] = mode
 
     if not stop_new:
-        for item in pool:
+        for rank_idx, item in enumerate(pool, start=1):
             sym = item["symbol"]
             if sym in s4["positions"]:
                 continue
@@ -1332,8 +1658,11 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
                     continue
 
             entry_ctx = {
+                "universe_rank": rank_idx,
                 "chg_1h_pct": round(chg_1h, 2),
                 "chg_15m_pct": round(chg_15m, 2),
+                "kline_1h_open_time": cst_str(last_1h["open_time"] // 1000),
+                "kline_15m_open_time": cst_str(k15[-1]["open_time"] // 1000),
                 "btc_4h_pct": round(btc_4h_chg, 2),
                 "btc_trend": btc_trend,
                 "btc_price": btc_price,
@@ -1349,6 +1678,7 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
             sig = {
                 "signal_id": f"{sym}_{now_epoch}",
                 "symbol": sym,
+                "universe_rank": rank_idx,
                 "side": sig_side,
                 "entry_px": item["last_price"],
                 "tier": item["tier"],
@@ -1362,210 +1692,8 @@ def run_cycle(state: Dict, notify_now: bool = False) -> Dict:
             break  # Section 2.2 step 7: max 1 signal per cycle!
 
     # ==========================================================================
-    # PHASE B: Run BOTH #6 Books Independently (v3.7-aligned-15m & v3.7-audit-1m)
+    # PHASE B2: Re-check BOTH #6 Books for any newly placed orders in this cycle
     # ==========================================================================
-    def _process_sim6_book(
-        book_key: str,
-        fill_model: str,
-        ledger_sub_key: str,
-        book_version: str,
-    ) -> None:
-        book = state[book_key]
-        book_tag = "15m主" if book_key == "sim6_15m" else "1m审"
-
-        def _try_close_pos(pkey: str, pos: Dict) -> bool:
-            sym_p = pos["symbol"]
-            try:
-                if fill_model == "strict_1m":
-                    klines = fetch_klines_paginated(sym_p, "1m", start_time_ms=int(pos["opened_epoch"]) * 1000, max_pages=12)
-                else:
-                    klines = fetch_klines(sym_p, "15m", limit=1000, start_time_ms=int(pos["opened_epoch"]) * 1000)
-            except RateLimitError as e:
-                log_line(f"[RATE LIMIT] #6({book_tag}) exit check {sym_p}: {e}")
-                return False
-            except Exception as exc:
-                log_line(f"[WARN] #6({book_tag}) exit fetch failed {sym_p}: {exc}")
-                return False
-
-            ex = check_position_exit(pos, klines)
-            if not ex:
-                return False
-
-            pinfo = calc_close_pnl_full(pos["side"], pos["entry"], ex["exit_price"], pos["notional"], fee_in=pos.get("fee_in"))
-            book["cash"] += pinfo["_gross_raw"] - pinfo["_fee_out_raw"]
-            net_all = pinfo["net_pnl_after_all_fees"]
-            book["day_realized"] = round(float(book.get("day_realized", 0.0)) + net_all, 4)
-            book["stats"]["closed_trades"] += 1
-            book["stats"]["net_pnl"] = round(float(book["stats"].get("net_pnl", 0.0)) + net_all, 4)
-            book["stats"]["pnl_after_exit_fee"] = round(float(book["stats"].get("pnl_after_exit_fee", 0.0)) + pinfo["pnl_after_exit_fee"], 2)
-            if net_all > 0:
-                book["stats"]["wins"] += 1
-                book["stats"]["gross_win"] = round(float(book["stats"].get("gross_win", 0.0)) + net_all, 4)
-            else:
-                book["stats"]["losses"] += 1
-                book["stats"]["gross_loss"] = round(float(book["stats"].get("gross_loss", 0.0)) + abs(net_all), 4)
-
-            review = build_chinese_review(book_key, pos, ex, pinfo, btc_ctx)
-            close_ts_str = cst_str(ex["exit_epoch"])
-            append_trade_jsonl({
-                "ledger_version": book_version,
-                "book": book_key,
-                "limit_fill": True,
-                "fill_model": fill_model,
-                "signal_id": pos.get("signal_id", ""),
-                "symbol": sym_p,
-                "side": pos["side"],
-                "tier": pos["tier"],
-                "mode": pos.get("mode", "normal"),
-                "notional": pos["notional"],
-                "risk": pos["risk"],
-                "limit_price": pos["entry"],
-                "entry": pos["entry"],
-                "entry_price": pos["entry"],
-                "tp": pos["tp"],
-                "sl": pos["sl"],
-                "exit": ex["exit_price"],
-                "exit_price": ex["exit_price"],
-                "exit_reason": ex["reason"],
-                "reason": ex["reason"],
-                "fee_in": pinfo["fee_in"],
-                "fee_out": pinfo["fee_out"],
-                "gross_pnl": pinfo["gross_pnl"],
-                "pnl_after_exit_fee": pinfo["pnl_after_exit_fee"],
-                "net_pnl_after_all_fees": net_all,
-                "pnl": net_all,
-                "placed_at": pos.get("placed_at", ""),
-                "signal_epoch": pos.get("signal_epoch"),
-                "opened_at": pos["opened_at"],
-                "filled_at": pos["opened_at"],
-                "filled_epoch": pos["opened_epoch"],
-                "fill_minus_signal_min": pos.get("fill_minus_signal_min"),
-                "closed_at": close_ts_str,
-                "exit_at": close_ts_str,
-                "exit_epoch": ex["exit_epoch"],
-                "hold_min": ex["hold_min"],
-                "mfe_pct": ex["mfe_pct"],
-                "mae_pct": ex["mae_pct"],
-                "entry_ctx": pos.get("entry_ctx", {}),
-                "review": review,
-            })
-            _update_ledger_sub(
-                pos.get("signal_id"),
-                ledger_sub_key,
-                exit_at=close_ts_str,
-                exit_epoch=ex["exit_epoch"],
-                exit_price=ex["exit_price"],
-                exit_reason=ex["reason"],
-                is_closed=True,
-                fee_out=pinfo["fee_out"],
-                gross_pnl=pinfo["gross_pnl"],
-                pnl_after_exit_fee=pinfo["pnl_after_exit_fee"],
-                net_pnl_after_all_fees=net_all,
-                hold_min=ex["hold_min"],
-                mfe_pct=ex["mfe_pct"],
-                mae_pct=ex["mae_pct"],
-            )
-            state["recent_reviews"] = (state.get("recent_reviews", []) + [review])[-40:]
-            events.append((close_ts_str[:16], f"#6({book_tag}) 平仓 {sym_p} {pos['side']} {ex['reason']} 净=${net_all:+.2f}"))
-            del book["positions"][pkey]
-            return True
-
-        # 1. Check exits for open positions
-        for pkey in list((book.get("positions") or {}).keys()):
-            _try_close_pos(pkey, book["positions"][pkey])
-
-        # 2. Check pending orders
-        still_pending = []
-        for order in book.get("pending_orders") or []:
-            sym = order["symbol"]
-            try:
-                if fill_model == "strict_1m":
-                    k_fill = fetch_klines(sym, "1m", limit=45, start_time_ms=int(order["placed_epoch"]) * 1000)
-                    status, fill_epoch = check_limit_fill_strict_1m(order, k_fill, now_epoch)
-                else:
-                    start_15m_ms = ((int(order["placed_epoch"]) // 900) - 1) * 900 * 1000
-                    k_fill = fetch_klines(sym, "15m", limit=10, start_time_ms=start_15m_ms)
-                    status, fill_epoch = check_limit_fill_15m_muse(order, k_fill, now_epoch)
-            except RateLimitError as e:
-                log_line(f"[RATE LIMIT] #6({book_tag}) pending check {sym}: {e}")
-                still_pending.append(order)
-                continue
-            except Exception:
-                still_pending.append(order)
-                continue
-
-            if status == "FILLED" and fill_epoch is not None:
-                limit_px = float(order["limit"])
-                tp6, sl6 = compute_sim6_tp_sl(order["side"], limit_px)
-                fee_in = float(order["notional"]) * FEE_RATE_PER_SIDE
-                book["cash"] -= fee_in
-                book["stats"]["orders_filled"] += 1
-                pkey = f"{sym}#{fill_epoch}"
-                while pkey in book["positions"]:
-                    pkey += "_2"
-                last_px = float(ticker_map.get(sym, {}).get("lastPrice", limit_px))
-                fill_ts_str = cst_str(fill_epoch)
-                detect_ts_str = cst_str(now_epoch)
-                delta_min = round((fill_epoch - int(order["placed_epoch"])) / 60.0, 1)
-                new_pos = {
-                    "signal_id": order.get("signal_id", ""),
-                    "symbol": sym,
-                    "side": order["side"],
-                    "entry": limit_px,
-                    "last_price": last_px,
-                    "price_updated_at": detect_ts_str,
-                    "notional": order["notional"],
-                    "sl": sl6,
-                    "tp": tp6,
-                    "risk": order["risk"],
-                    "tier": order["tier"],
-                    "mode": order.get("mode", "normal"),
-                    "fill_model": fill_model,
-                    "fee_in": round(fee_in, 4),
-                    "placed_at": order.get("placed_at", ""),
-                    "signal_epoch": int(order["placed_epoch"]),
-                    "opened_at": fill_ts_str,
-                    "opened_epoch": int(fill_epoch),
-                    "detected_at": detect_ts_str,
-                    "fill_minus_signal_min": delta_min,
-                    "entry_ctx": order.get("entry_ctx", {}),
-                    "limit_fill": True,
-                }
-                book["positions"][pkey] = new_pos
-                _update_ledger_sub(
-                    order.get("signal_id"),
-                    ledger_sub_key,
-                    fill_status="filled",
-                    filled_at=fill_ts_str,
-                    filled_epoch=int(fill_epoch),
-                    detected_fill_time=detect_ts_str,
-                    fill_minus_signal_min=delta_min,
-                    entry_price=limit_px,
-                    tp=tp6,
-                    sl=sl6,
-                    fee_in=round(fee_in, 4),
-                )
-                events.append((
-                    fill_ts_str[:16],
-                    f"#6({book_tag}) 成交 {sym} {order['side']}@{limit_px:.4f} (TP:{tp6:.4f} SL:{sl6:.4f}｜时差{delta_min:+.1f}m)",
-                ))
-                # Immediately check exit if sufficient post-fill window elapsed
-                min_wait = 60 if fill_model == "strict_1m" else 900
-                if now_epoch - int(fill_epoch) >= min_wait:
-                    _try_close_pos(pkey, new_pos)
-            elif status == "EXPIRED":
-                book["stats"]["orders_expired"] += 1
-                _update_ledger_sub(
-                    order.get("signal_id"),
-                    ledger_sub_key,
-                    fill_status="expired",
-                    expired_at=order.get("expires_at") or cst_str(order["expires_epoch"]),
-                )
-                events.append((ts_short, f"#6({book_tag}) 过期跳过 {sym} {order['side']}@{order['limit']:.4f}"))
-            else:
-                still_pending.append(order)
-        book["pending_orders"] = still_pending
-
     _process_sim6_book("sim6_15m", "15m_touch", "book_15m", BOOK_VERSION_15M)
     _process_sim6_book("sim6_1m", "strict_1m", "book_1m", BOOK_VERSION_1M)
 
