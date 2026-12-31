@@ -1819,6 +1819,14 @@ function toggleTrack1Rules() {
   if (btn) btn.textContent = showTrack1Rules ? '收起策略规则' : '展开策略规则';
 }
 
+function computePosRemainingRisk(p) {
+  const entry = Number(p.entry_price || 0);
+  const stop = Number(p.stop_price || 0);
+  const qty = Number(p.qty || 0);
+  if (qty <= 0 || entry <= 0 || stop <= 0) return 0;
+  return p.side === 'LONG' ? Math.max(0, (entry - stop) * qty) : Math.max(0, (stop - entry) * qty);
+}
+
 function renderTrack1() {
   const t1Age = getTrack1AgeMin();
   const staleBadge = delayBadgeHtml(t1Age, fmtUtcToCst(S.last_updated, true));
