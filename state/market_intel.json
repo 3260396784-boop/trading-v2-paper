@@ -1,8 +1,41 @@
 {
-  "updated_at": "2027-01-01 03:26:22 CST",
-  "updated_epoch": 1798745182,
+  "updated_at": "2027-01-01 03:43:09 CST",
+  "updated_epoch": 1798746189,
   "earnings_updated_epoch": 1798745182,
   "lives": [
+    {
+      "id": 3224505,
+      "ts": 1798745823,
+      "time_cst": "01-01 03:37",
+      "date_cst": "2027-01-01",
+      "title": "",
+      "text": "ICE棉花期货2026年上涨超过31%，创2021年以来最佳年度表现。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224505"
+    },
+    {
+      "id": 3224504,
+      "ts": 1798745754,
+      "time_cst": "01-01 03:35",
+      "date_cst": "2027-01-01",
+      "title": "",
+      "text": "美国总统特朗普对NBC新闻表示，他已听取以色列情报简报，情报显示古巴无人机可能以他的海湖庄园为目标。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224504"
+    },
+    {
+      "id": 3224503,
+      "ts": 1798745465,
+      "time_cst": "01-01 03:31",
+      "date_cst": "2027-01-01",
+      "title": "",
+      "text": "WTI 2月原油期货收涨4.51美元，涨幅5.91%，报80.87美元/桶，主力合约12月份累计下跌超0.67%、四季度累跌4.98%、2026年累计上涨超过42.07%。\n\nNYMEX 2月天然气期货收报2.6890美元/百万英热单位。\n\nNYMEX 1月汽油期货收报2.4996美元/加仑，NYMEX 1月取暖油期货收报3.1286美元/加仑。",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3224503"
+    },
     {
       "id": 3224502,
       "ts": 1798744770,
@@ -519,39 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3224453"
-    },
-    {
-      "id": 3224451,
-      "ts": 1798732034,
-      "time_cst": "12-31 23:47",
-      "date_cst": "2026-12-31",
-      "title": "普京新年感谢民众团结一致",
-      "text": "俄罗斯总统普京12月31日在致俄民众的新年贺词中感谢俄罗斯人民团结一致、从容应对时代挑战、捍卫国家利益。\n\n据塔斯社报道，普京在克里姆林宫发表了2027年新年贺词。他说：“爱国情怀、团结精神、对祖国和先辈的自豪感，无论过去和现在都是我们最重要的传承、文化基因和国家主权的基础。”\n\n普京还说，在新年之夜感受到的不仅是亲友的关怀体贴，还有俄罗斯全体人民的团结一心。只有齐心协力，才能把规划变为现实。（新华社）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224451"
-    },
-    {
-      "id": 3224450,
-      "ts": 1798731834,
-      "time_cst": "12-31 23:43",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "俄罗斯天然气公司Gazprom对亚美尼亚的天然气供应量在12月29日创（单日）历史新高，这是本月第三次刷新历史纪录。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224450"
-    },
-    {
-      "id": 3224449,
-      "ts": 1798731452,
-      "time_cst": "12-31 23:37",
-      "date_cst": "2026-12-31",
-      "title": "",
-      "text": "美国2-5年期国债收益率涨幅扩大，纷纷刷新日高。\n\n纳斯达克100指数跌幅扩大至1.1%，刷新日低，成分股Anthropic跌5.9%，Medline跌4.4%，Shopify跌3.1%，Rocket Lab跌2.6%，AMD、Nebius集团跌超2%，星巴克、思科、Astera Labs Inc.、迈威尔科技、Applovin、博通、美光至少跌1.5%，拼多多涨0.3%，Diamondback能源涨0.6%，Datadog涨1.4%，加密货币概念股Strategy涨6%。\n\n标普500指数跌0.9%，纳斯达克综合指数跌超1.1%，道指跌450点、跌幅0.9%。",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224449"
     }
   ],
   "macro_events": [
