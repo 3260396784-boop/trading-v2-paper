@@ -1,13 +1,13 @@
 {
   "spec_version": "Muse #6 Frozen Spec 2026-12-29",
   "created_at": "2026-12-29 04:55:55 CST",
-  "last_updated": "2027-01-01 01:13:51 CST",
-  "cycles": 77,
+  "last_updated": "2027-01-01 01:54:46 CST",
+  "cycles": 78,
   "last_digest_day": "2026-12-31",
   "btc_ctx": {
     "trend": "DOWN",
     "chg_4h": -3.63,
-    "price": 49110.8
+    "price": 49090.0
   },
   "pool_size": 40,
   "pool_top10": [
@@ -24,11 +24,11 @@
   ],
   "sim4": {
     "initial_equity": 1400.0,
-    "cash": 1338.875,
+    "cash": 1338.75,
     "day": "2027-01-01",
     "day_start_equity": 1347.0566,
     "day_realized": -15.37,
-    "entries_today": 2,
+    "entries_today": 3,
     "halted_day": false,
     "positions": {
       "SOLUSDT": {
@@ -36,8 +36,8 @@
         "symbol": "SOLUSDT",
         "side": "SHORT",
         "entry": 60.98,
-        "last_price": 59.21,
-        "price_updated_at": "2027-01-01 01:13:46 CST",
+        "last_price": 59.26,
+        "price_updated_at": "2027-01-01 01:54:44 CST",
         "notional": 250.0,
         "sl": 62.1996,
         "tp": 58.5408,
@@ -63,8 +63,8 @@
         "symbol": "BTCUSDT",
         "side": "SHORT",
         "entry": 49441.7,
-        "last_price": 49110.8,
-        "price_updated_at": "2027-01-01 01:13:46 CST",
+        "last_price": 49090.0,
+        "price_updated_at": "2027-01-01 01:54:44 CST",
         "notional": 250.0,
         "sl": 50430.534,
         "tp": 47464.03199999999,
@@ -90,8 +90,8 @@
         "symbol": "STRKUSDT",
         "side": "SHORT",
         "entry": 0.07536,
-        "last_price": 0.07536,
-        "price_updated_at": "2027-01-01 01:13:46 CST",
+        "last_price": 0.07528,
+        "price_updated_at": "2027-01-01 01:54:44 CST",
         "notional": 250.0,
         "sl": 0.0768672,
         "tp": 0.0723456,
@@ -109,6 +109,33 @@
           "btc_corr": 0.406,
           "atr_pct": 4.78,
           "cost_ratio": 10.63,
+          "is_extra": false
+        }
+      },
+      "ETHUSDT": {
+        "signal_id": "ETHUSDT_1798739684",
+        "symbol": "ETHUSDT",
+        "side": "SHORT",
+        "entry": 1580.55,
+        "last_price": 1580.55,
+        "price_updated_at": "2027-01-01 01:54:44 CST",
+        "notional": 250.0,
+        "sl": 1612.161,
+        "tp": 1517.328,
+        "risk": 5.0,
+        "tier": "standard",
+        "fee_in": 0.125,
+        "opened_at": "2027-01-01 01:54:44 CST",
+        "opened_epoch": 1798739684,
+        "entry_ctx": {
+          "chg_1h": -1.37,
+          "chg_15m": -0.07,
+          "btc_4h": -3.63,
+          "btc_trend": "DOWN",
+          "btc_price": 49090.0,
+          "btc_corr": 0.907,
+          "atr_pct": 0.97,
+          "cost_ratio": 3.87,
           "is_extra": false
         }
       }
@@ -447,6 +474,10 @@
       {
         "ts": "2027-01-01 01:13",
         "eq": 1347.8
+      },
+      {
+        "ts": "2027-01-01 01:54",
+        "eq": 1347.85
       }
     ],
     "stats": {
@@ -779,12 +810,16 @@
       {
         "ts": "2027-01-01 01:13",
         "eq": 1379.0
+      },
+      {
+        "ts": "2027-01-01 01:54",
+        "eq": 1379.0
       }
     ],
     "stats": {
-      "orders_placed": 48,
+      "orders_placed": 49,
       "orders_filled": 20,
-      "orders_expired": 27,
+      "orders_expired": 28,
       "closed_trades": 20,
       "wins": 9,
       "losses": 11,
@@ -794,35 +829,33 @@
     },
     "pending_orders": [
       {
-        "symbol": "STRKUSDT",
+        "symbol": "ETHUSDT",
         "side": "LONG",
-        "limit": 0.0746064,
-        "signal_entry": 0.07536,
+        "limit": 1564.7445,
+        "signal_entry": 1580.55,
         "notional": 250.0,
         "risk": 5.0,
         "tier": "standard",
-        "placed_at": "2027-01-01 01:13:46 CST",
-        "placed_epoch": 1798737226,
-        "expires_epoch": 1798739026,
+        "placed_at": "2027-01-01 01:54:44 CST",
+        "placed_epoch": 1798739684,
+        "expires_epoch": 1798741484,
         "entry_ctx": {
-          "chg_1h": -4.64,
-          "chg_15m": -1.77,
+          "chg_1h": -1.37,
+          "chg_15m": -0.07,
           "btc_4h": -3.63,
           "btc_trend": "DOWN",
-          "btc_price": 49110.8,
-          "btc_corr": 0.406,
-          "atr_pct": 4.78,
-          "cost_ratio": 10.63,
+          "btc_price": 49090.0,
+          "btc_corr": 0.907,
+          "atr_pct": 0.97,
+          "cost_ratio": 3.87,
           "is_extra": false
         },
-        "signal_id": "STRKUSDT_1798737226",
-        "last_price": 0.07536
+        "signal_id": "ETHUSDT_1798739684",
+        "last_price": 1580.55
       }
     ]
   },
   "recent_events": [
-    "[2026-12-30 20:36] #6 挂单过期跳过 STRKUSDT SHORT@0.0684",
-    "[2026-12-30 21:40] #4 开仓 DASHUSDT LONG@33.6300 -> #6 挂反向SHORT限价@33.9663 (30m有效)",
     "[2026-12-30 20:38] #6 限价成交 ALGOUSDT LONG@0.1174 (TP:0.1192 SL:0.1151｜+2.0m｜巡检 21:40)",
     "[2026-12-30 22:29] #4 平仓 ZECUSDT LONG TP pnl=$+9.88",
     "[2026-12-30 22:29] #6 平仓 ZECUSDT SHORT SL pnl=$-5.12",
@@ -880,7 +913,9 @@
     "[2026-12-31 23:37] #6 限价成交 SOLUSDT LONG@60.3702 (TP:61.2758 SL:59.1628｜+8.2m｜巡检 00:17)",
     "[2027-01-01 01:13] #4 开仓 STRKUSDT SHORT@0.0754 -> #6 挂反向LONG限价@0.0746 (30m有效)",
     "[2027-01-01 00:29] #6 平仓 SOLUSDT LONG SL pnl=$-5.12",
-    "[2027-01-01 01:13] #6 挂单过期跳过 BTCUSDT LONG@48947.2830"
+    "[2027-01-01 01:13] #6 挂单过期跳过 BTCUSDT LONG@48947.2830",
+    "[2027-01-01 01:54] #4 开仓 ETHUSDT SHORT@1580.5500 -> #6 挂反向LONG限价@1564.7445 (30m有效)",
+    "[2027-01-01 01:54] #6 挂单过期跳过 STRKUSDT LONG@0.0746"
   ],
   "recent_reviews": [
     "[#4信号源] 进场：BTWUSDT做多 @ 0.4440（妖币档，风险 $2.5），信号 1h +2.03%、15m +0.90%确认；BTC 4h +1.89%趋势上升，与 BTC 相关系数 -0.04；成本门 ATR 6.02%，比率 4.82。\n持仓 26 分钟：开仓后第一根 15m 反转（-2.35%），最大有利 +0.00%、最大不利 -4.66%，开仓 11 分钟后首次反向超 1%；BTC 持仓期间 -0.11%，出场时趋势无趋势。\n结论：止损（记账 pnl $-2.56）。震荡反向磨破止损。",
@@ -2439,7 +2474,7 @@
       "notional": 250.0,
       "risk": 5.0,
       "tier": "standard",
-      "status": "PENDING",
+      "status": "EXPIRED",
       "fill_time": "",
       "fill_epoch": null,
       "detected_fill_time": "",
@@ -2466,8 +2501,48 @@
         "cost_ratio": 10.63,
         "is_extra": false
       }
+    },
+    {
+      "signal_id": "ETHUSDT_1798739684",
+      "signal_time": "2027-01-01 01:54:44 CST",
+      "signal_epoch": 1798739684,
+      "symbol": "ETHUSDT",
+      "sim4_side": "SHORT",
+      "sim4_entry": 1580.55,
+      "sim6_side": "LONG",
+      "sim6_limit": 1564.7445,
+      "notional": 250.0,
+      "risk": 5.0,
+      "tier": "standard",
+      "status": "PENDING",
+      "fill_time": "",
+      "fill_epoch": null,
+      "detected_fill_time": "",
+      "fill_price": null,
+      "tp": null,
+      "sl": null,
+      "close_time": "",
+      "exit_price": null,
+      "exit_reason": "",
+      "pnl": null,
+      "fee_in": null,
+      "fee_out": null,
+      "hold_min": null,
+      "mfe_pct": null,
+      "mae_pct": null,
+      "entry_ctx": {
+        "chg_1h": -1.37,
+        "chg_15m": -0.07,
+        "btc_4h": -3.63,
+        "btc_trend": "DOWN",
+        "btc_price": 49090.0,
+        "btc_corr": 0.907,
+        "atr_pct": 0.97,
+        "cost_ratio": 3.87,
+        "is_extra": false
+      }
     }
   ],
   "param_changelog": [],
-  "last_updated_epoch": 1798737231
+  "last_updated_epoch": 1798739686
 }
