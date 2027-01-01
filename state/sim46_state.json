@@ -8,14 +8,14 @@
   "spec_version": "v3.7 Aligned Dual-Book Spec (#4/#6 Parity + 1m Audit)",
   "eval_target_trades": 100,
   "created_at": "2027-01-01 04:02:58 CST",
-  "last_updated": "2027-01-01 07:56:41 CST",
-  "last_updated_epoch": 1798761401,
-  "cycles": 8,
-  "last_digest_day": null,
+  "last_updated": "2027-01-01 08:40:54 CST",
+  "last_updated_epoch": 1798764054,
+  "cycles": 9,
+  "last_digest_day": "2027-01-01",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": 0.97,
-    "price": 49376.0
+    "chg_4h": 0.09,
+    "price": 49380.8
   },
   "sim4_mode": "signal_only_满仓",
   "pool_size": 40,
@@ -56,22 +56,22 @@
     "UNIUSDT",
     "SKYAIUSDT",
     "SKHYUSDT",
-    "AVAXUSDT",
     "MINIMAXUSDT",
+    "AVAXUSDT",
     "AAVEUSDT",
-    "LTCUSDT",
     "ONDOUSDT",
-    "VVVUSDT",
+    "FLUIDUSDT",
     "ZHIPUUSDT",
+    "LTCUSDT",
+    "VVVUSDT",
     "BCHUSDT",
     "ZAMAUSDT",
     "TRUMPUSDT",
     "PAXGUSDT",
     "DASHUSDT",
     "LITUSDT",
-    "ALGOUSDT",
     "COLLECTUSDT",
-    "ARBUSDT"
+    "ALGOUSDT"
   ],
   "pool_snapshot_meta": [
     {
@@ -79,283 +79,283 @@
       "tier": "major",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 14838534540.0
+      "quote_volume": 13517778143.0
     },
     {
       "symbol": "ETHUSDT",
       "tier": "major",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 8669152889.0
+      "quote_volume": 7964508027.0
     },
     {
       "symbol": "ZECUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 2708467041.0
+      "quote_volume": 2700225277.0
     },
     {
       "symbol": "XAUUSDT",
       "tier": "mid",
       "is_extra": true,
       "is_wild": false,
-      "quote_volume": 1835661021.0
+      "quote_volume": 1811001166.0
     },
     {
       "symbol": "SOLUSDT",
       "tier": "major",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 1600506693.0
+      "quote_volume": 1530514758.0
     },
     {
       "symbol": "XAGUSDT",
       "tier": "mid",
       "is_extra": true,
       "is_wild": false,
-      "quote_volume": 1116338677.0
+      "quote_volume": 1109568381.0
     },
     {
       "symbol": "HYPEUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 602657947.0
+      "quote_volume": 590321736.0
     },
     {
       "symbol": "XRPUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 480495122.0
+      "quote_volume": 450420175.0
     },
     {
       "symbol": "STRKUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 369081278.0
+      "quote_volume": 359902225.0
     },
     {
       "symbol": "NEARUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 347678660.0
+      "quote_volume": 338097150.0
     },
     {
       "symbol": "BNBUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 218205637.0
+      "quote_volume": 207734204.0
     },
     {
       "symbol": "DOGEUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 211307402.0
+      "quote_volume": 201182837.0
     },
     {
       "symbol": "1000PEPEUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 208310610.0
+      "quote_volume": 192217226.0
     },
     {
       "symbol": "TAOUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 193692775.0
+      "quote_volume": 185618549.0
     },
     {
       "symbol": "KORUUSDT",
       "tier": "mid",
       "is_extra": true,
       "is_wild": false,
-      "quote_volume": 161351846.0
+      "quote_volume": 154905955.0
     },
     {
       "symbol": "PUMPUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 158337058.0
+      "quote_volume": 154544415.0
     },
     {
       "symbol": "ENAUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 151829839.0
+      "quote_volume": 146601989.0
     },
     {
       "symbol": "ADAUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 151415853.0
+      "quote_volume": 143152455.0
     },
     {
       "symbol": "WLDUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 143529463.0
+      "quote_volume": 141197375.0
     },
     {
       "symbol": "SUIUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 142155045.0
+      "quote_volume": 137021929.0
     },
     {
       "symbol": "LINKUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 115839014.0
+      "quote_volume": 107492842.0
     },
     {
       "symbol": "UNIUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 106257780.0
+      "quote_volume": 100012429.0
     },
     {
       "symbol": "SKYAIUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 76998646.0
+      "quote_volume": 75939725.0
     },
     {
       "symbol": "SKHYUSDT",
       "tier": "mid",
       "is_extra": true,
       "is_wild": false,
-      "quote_volume": 75661876.0
-    },
-    {
-      "symbol": "AVAXUSDT",
-      "tier": "mid",
-      "is_extra": false,
-      "is_wild": false,
-      "quote_volume": 74221268.0
+      "quote_volume": 74949736.0
     },
     {
       "symbol": "MINIMAXUSDT",
       "tier": "wild",
       "is_extra": true,
       "is_wild": true,
-      "quote_volume": 73316035.0
+      "quote_volume": 73011469.0
+    },
+    {
+      "symbol": "AVAXUSDT",
+      "tier": "mid",
+      "is_extra": false,
+      "is_wild": false,
+      "quote_volume": 69664434.0
     },
     {
       "symbol": "AAVEUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 71420144.0
-    },
-    {
-      "symbol": "LTCUSDT",
-      "tier": "mid",
-      "is_extra": false,
-      "is_wild": false,
-      "quote_volume": 57269979.0
+      "quote_volume": 66992896.0
     },
     {
       "symbol": "ONDOUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 57242204.0
+      "quote_volume": 56545004.0
     },
     {
-      "symbol": "VVVUSDT",
-      "tier": "wild",
+      "symbol": "FLUIDUSDT",
+      "tier": "mid",
       "is_extra": false,
-      "is_wild": true,
-      "quote_volume": 56115005.0
+      "is_wild": false,
+      "quote_volume": 55473139.0
     },
     {
       "symbol": "ZHIPUUSDT",
       "tier": "mid",
       "is_extra": true,
       "is_wild": false,
-      "quote_volume": 55503107.0
+      "quote_volume": 55238436.0
+    },
+    {
+      "symbol": "LTCUSDT",
+      "tier": "mid",
+      "is_extra": false,
+      "is_wild": false,
+      "quote_volume": 55183655.0
+    },
+    {
+      "symbol": "VVVUSDT",
+      "tier": "wild",
+      "is_extra": false,
+      "is_wild": true,
+      "quote_volume": 54171302.0
     },
     {
       "symbol": "BCHUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 52010510.0
+      "quote_volume": 50047332.0
     },
     {
       "symbol": "ZAMAUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 48055563.0
+      "quote_volume": 48115806.0
     },
     {
       "symbol": "TRUMPUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 47664282.0
+      "quote_volume": 47719658.0
     },
     {
       "symbol": "PAXGUSDT",
       "tier": "mid",
       "is_extra": true,
       "is_wild": false,
-      "quote_volume": 47499336.0
+      "quote_volume": 46623255.0
     },
     {
       "symbol": "DASHUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 47477458.0
+      "quote_volume": 46206091.0
     },
     {
       "symbol": "LITUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 45150524.0
-    },
-    {
-      "symbol": "ALGOUSDT",
-      "tier": "mid",
-      "is_extra": false,
-      "is_wild": false,
-      "quote_volume": 41939426.0
+      "quote_volume": 42469335.0
     },
     {
       "symbol": "COLLECTUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 41885019.0
+      "quote_volume": 41858822.0
     },
     {
-      "symbol": "ARBUSDT",
+      "symbol": "ALGOUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 40577960.0
+      "quote_volume": 41168661.0
     }
   ],
-  "pool_snapshot_time": "2027-01-01 07:56:34 CST",
+  "pool_snapshot_time": "2027-01-01 08:40:47 CST",
   "sim4": {
     "ledger_version": "v3.7-sim4",
     "fill_model": "15m_exit",
@@ -372,8 +372,8 @@
         "symbol": "COLLECTUSDT",
         "side": "LONG",
         "entry": 0.04306,
-        "last_price": 0.04369,
-        "price_updated_at": "2027-01-01 07:56:34 CST",
+        "last_price": 0.04309,
+        "price_updated_at": "2027-01-01 08:40:47 CST",
         "notional": 250.0,
         "sl": 0.0421988,
         "tp": 0.0447824,
@@ -408,8 +408,8 @@
         "symbol": "WLDUSDT",
         "side": "SHORT",
         "entry": 0.226,
-        "last_price": 0.2259,
-        "price_updated_at": "2027-01-01 07:56:34 CST",
+        "last_price": 0.2264,
+        "price_updated_at": "2027-01-01 08:40:47 CST",
         "notional": 250.0,
         "sl": 0.23052,
         "tp": 0.21696,
@@ -444,8 +444,8 @@
         "symbol": "STRKUSDT",
         "side": "LONG",
         "entry": 0.07682,
-        "last_price": 0.0774,
-        "price_updated_at": "2027-01-01 07:56:34 CST",
+        "last_price": 0.07765,
+        "price_updated_at": "2027-01-01 08:40:47 CST",
         "notional": 250.0,
         "sl": 0.07528359999999999,
         "tp": 0.0798928,
@@ -480,8 +480,8 @@
         "symbol": "ZECUSDT",
         "side": "SHORT",
         "entry": 1015.29,
-        "last_price": 1012.0,
-        "price_updated_at": "2027-01-01 07:56:34 CST",
+        "last_price": 1008.39,
+        "price_updated_at": "2027-01-01 08:40:47 CST",
         "notional": 250.0,
         "sl": 1035.5958,
         "tp": 974.6783999999999,
@@ -548,6 +548,10 @@
       {
         "ts": "2027-01-01 07:56",
         "eq": 1420.22
+      },
+      {
+        "ts": "2027-01-01 08:40",
+        "eq": 1417.88
       }
     ],
     "stats": {
@@ -580,8 +584,8 @@
         "symbol": "STRKUSDT",
         "side": "SHORT",
         "entry": 0.0775882,
-        "last_price": 0.0774,
-        "price_updated_at": "2027-01-01 07:56:34 CST",
+        "last_price": 0.07765,
+        "price_updated_at": "2027-01-01 08:40:47 CST",
         "notional": 250.0,
         "sl": 0.079139964,
         "tp": 0.076424377,
@@ -652,6 +656,10 @@
       {
         "ts": "2027-01-01 07:56",
         "eq": 1393.48
+      },
+      {
+        "ts": "2027-01-01 08:40",
+        "eq": 1392.68
       }
     ],
     "stats": {
@@ -685,8 +693,8 @@
         "symbol": "STRKUSDT",
         "side": "SHORT",
         "entry": 0.0775882,
-        "last_price": 0.0774,
-        "price_updated_at": "2027-01-01 07:56:34 CST",
+        "last_price": 0.07765,
+        "price_updated_at": "2027-01-01 08:40:47 CST",
         "notional": 250.0,
         "sl": 0.079139964,
         "tp": 0.076424377,
@@ -757,6 +765,10 @@
       {
         "ts": "2027-01-01 07:56",
         "eq": 1389.98
+      },
+      {
+        "ts": "2027-01-01 08:40",
+        "eq": 1389.18
       }
     ],
     "stats": {
