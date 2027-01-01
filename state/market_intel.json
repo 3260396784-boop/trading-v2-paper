@@ -1,8 +1,19 @@
 {
-  "updated_at": "2027-01-02 06:36:42 CST",
-  "updated_epoch": 1798843002,
+  "updated_at": "2027-01-02 06:58:56 CST",
+  "updated_epoch": 1798844336,
   "earnings_updated_epoch": 1798841868,
   "lives": [
+    {
+      "id": 3224653,
+      "ts": 1798844192,
+      "time_cst": "01-02 06:56",
+      "date_cst": "2027-01-02",
+      "title": "",
+      "text": "【报道：特朗普下令对伊朗发动新一轮大规模空袭】当地时间1月1日获悉，美国总统特朗普已下令对伊朗发动新一轮大规模空袭。一名了解此次军事行动的消息人士透露，美国国会议员已接到相关通知，军事打击已经展开。（央视新闻）",
+      "score": 2,
+      "important": true,
+      "uri": "https://wallstreetcn.com/livenews/3224653"
+    },
     {
       "id": 3224649,
       "ts": 1798813884,
@@ -541,17 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3224596"
-    },
-    {
-      "id": 3224595,
-      "ts": 1798781707,
-      "time_cst": "01-01 13:35",
-      "date_cst": "2027-01-01",
-      "title": "中汽协会：坚决反对美《2026年网联汽车安全法案》成法",
-      "text": "中国汽车工业协会发布声明表示，坚决反对美国《2026年网联汽车安全法案》签署成法，坚决支持中国政府采取必要措施，维护中国汽车产业合法权益，呼吁国际同仁深化沟通协作，共同维护全球汽车产业链供应链安全稳定。（新华社）",
-      "score": 2,
-      "important": true,
-      "uri": "https://wallstreetcn.com/livenews/3224595"
     }
   ],
   "macro_events": [
