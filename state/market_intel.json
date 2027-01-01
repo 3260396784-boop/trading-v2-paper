@@ -1,8 +1,19 @@
 {
-  "updated_at": "2027-01-01 19:41:54 CST",
-  "updated_epoch": 1798803714,
-  "earnings_updated_epoch": 1798792919,
+  "updated_at": "2027-01-01 20:01:48 CST",
+  "updated_epoch": 1798804908,
+  "earnings_updated_epoch": 1798804908,
   "lives": [
+    {
+      "id": 3224637,
+      "ts": 1798804625,
+      "time_cst": "01-01 19:57",
+      "date_cst": "2027-01-01",
+      "title": "",
+      "text": "印度取消柴油出口关税。（彭博）",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224637"
+    },
     {
       "id": 3224636,
       "ts": 1798803404,
@@ -541,17 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3224583"
-    },
-    {
-      "id": 3224582,
-      "ts": 1798773503,
-      "time_cst": "01-01 11:18",
-      "date_cst": "2027-01-01",
-      "title": "元旦假期首日，北京地区预计发送铁路旅客82万人次",
-      "text": "从国铁北京局获悉，1月1日，国铁北京局预计发送旅客160万人次，其中北京地区预计发送82万人次、到达45.4万人次。计划增开旅客列车61.5对，主要开行沈阳、哈尔滨、长春、郑州、青岛、呼和浩特、秦皇岛、邯郸、张家口、石家庄等方向。（新京报）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224582"
     }
   ],
   "macro_events": [
