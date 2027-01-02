@@ -8,14 +8,14 @@
   "spec_version": "v3.7 Aligned Dual-Book Spec (#4/#6 Parity + 1m Audit)",
   "eval_target_trades": 100,
   "created_at": "2027-01-01 04:02:58 CST",
-  "last_updated": "2027-01-02 17:44:57 CST",
-  "last_updated_epoch": 1798883097,
-  "cycles": 50,
+  "last_updated": "2027-01-02 18:17:53 CST",
+  "last_updated_epoch": 1798885073,
+  "cycles": 51,
   "last_digest_day": "2027-01-02",
   "btc_ctx": {
     "trend": "NONE",
-    "chg_4h": -0.09,
-    "price": 47011.2
+    "chg_4h": 0.12,
+    "price": 47159.4
   },
   "sim4_mode": "signal_only_熔断",
   "pool_size": 40,
@@ -79,283 +79,283 @@
       "tier": "major",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 10543754599.0
+      "quote_volume": 10569235163.0
     },
     {
       "symbol": "ETHUSDT",
       "tier": "major",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 7661221067.0
+      "quote_volume": 7557741938.0
     },
     {
       "symbol": "ZECUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 2568982494.0
+      "quote_volume": 2589771668.0
     },
     {
       "symbol": "SOLUSDT",
       "tier": "major",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 1112174857.0
+      "quote_volume": 1091796866.0
     },
     {
       "symbol": "HYPEUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 585109352.0
+      "quote_volume": 583186072.0
     },
     {
       "symbol": "XRPUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 450156721.0
+      "quote_volume": 447908649.0
     },
     {
       "symbol": "XAUUSDT",
       "tier": "mid",
       "is_extra": true,
       "is_wild": false,
-      "quote_volume": 413933771.0
+      "quote_volume": 418294235.0
     },
     {
       "symbol": "NEARUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 408944150.0
+      "quote_volume": 403428695.0
     },
     {
       "symbol": "STRKUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 236329956.0
+      "quote_volume": 237282047.0
     },
     {
       "symbol": "DOGEUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 229939684.0
+      "quote_volume": 229963215.0
     },
     {
       "symbol": "ENAUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 218481650.0
+      "quote_volume": 218579938.0
     },
     {
       "symbol": "BNBUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 197135788.0
+      "quote_volume": 196334807.0
     },
     {
       "symbol": "1000PEPEUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 184327113.0
+      "quote_volume": 184756685.0
     },
     {
       "symbol": "ADAUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 174674890.0
+      "quote_volume": 174433973.0
     },
     {
       "symbol": "PUMPUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 156220540.0
+      "quote_volume": 156624248.0
     },
     {
       "symbol": "TAOUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 149813042.0
+      "quote_volume": 149065189.0
     },
     {
       "symbol": "SUIUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 125003025.0
+      "quote_volume": 124540319.0
     },
     {
       "symbol": "BTWUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 122441099.0
+      "quote_volume": 122644166.0
     },
     {
       "symbol": "LINKUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 109592480.0
+      "quote_volume": 108510721.0
     },
     {
       "symbol": "WLDUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 108530555.0
+      "quote_volume": 107265950.0
     },
     {
       "symbol": "UNIUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 105893034.0
+      "quote_volume": 104671476.0
     },
     {
       "symbol": "XAGUSDT",
       "tier": "mid",
       "is_extra": true,
       "is_wild": false,
-      "quote_volume": 100889346.0
+      "quote_volume": 102062874.0
     },
     {
       "symbol": "HOMEUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 100567394.0
+      "quote_volume": 101286161.0
     },
     {
       "symbol": "VVVUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 99464593.0
+      "quote_volume": 100203453.0
     },
     {
       "symbol": "FARTCOINUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 82891276.0
+      "quote_volume": 83784318.0
     },
     {
       "symbol": "RIVERUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 82282809.0
+      "quote_volume": 82224967.0
     },
     {
       "symbol": "TURBOUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 79193172.0
+      "quote_volume": 78156444.0
     },
     {
       "symbol": "AAVEUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 77749772.0
+      "quote_volume": 77847797.0
     },
     {
       "symbol": "AVAXUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 74857216.0
+      "quote_volume": 75240738.0
     },
     {
       "symbol": "QNTUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 71872946.0
+      "quote_volume": 72055402.0
     },
     {
       "symbol": "KORUUSDT",
       "tier": "mid",
       "is_extra": true,
       "is_wild": false,
-      "quote_volume": 68757549.0
+      "quote_volume": 69759627.0
     },
     {
       "symbol": "LTCUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 55364486.0
+      "quote_volume": 55470964.0
     },
     {
       "symbol": "ARBUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 46571755.0
+      "quote_volume": 46459598.0
     },
     {
       "symbol": "INJUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 46265849.0
+      "quote_volume": 46306044.0
     },
     {
       "symbol": "LITUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 42224490.0
+      "quote_volume": 42099763.0
     },
     {
       "symbol": "BCHUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 42212731.0
+      "quote_volume": 41784884.0
     },
     {
       "symbol": "HEMIUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 41484785.0
+      "quote_volume": 41546588.0
     },
     {
       "symbol": "TRXUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 40332889.0
+      "quote_volume": 40257679.0
     },
     {
       "symbol": "TRUMPUSDT",
       "tier": "wild",
       "is_extra": false,
       "is_wild": true,
-      "quote_volume": 38802799.0
+      "quote_volume": 39047440.0
     },
     {
       "symbol": "ONDOUSDT",
       "tier": "mid",
       "is_extra": false,
       "is_wild": false,
-      "quote_volume": 38434696.0
+      "quote_volume": 38773148.0
     }
   ],
-  "pool_snapshot_time": "2027-01-02 17:44:53 CST",
+  "pool_snapshot_time": "2027-01-02 18:17:45 CST",
   "sim4": {
     "ledger_version": "v3.7-sim4",
     "fill_model": "15m_exit",
@@ -383,7 +383,7 @@
       "POWERUSDT": 1798861339,
       "KOMAUSDT": 1798820984,
       "ZECUSDT": 1798881358,
-      "HOMEUSDT": 1798843341,
+      "HOMEUSDT": 1798888665,
       "RIVERUSDT": 1798833586,
       "ENAUSDT": 1798858764,
       "BTWUSDT": 1798884469,
@@ -591,6 +591,10 @@
       {
         "ts": "2027-01-02 17:44",
         "eq": 1348.62
+      },
+      {
+        "ts": "2027-01-02 18:17",
+        "eq": 1348.62
       }
     ],
     "stats": {
@@ -611,13 +615,57 @@
     "ledger_version": "v3.7-aligned-15m",
     "fill_model": "15m_touch",
     "initial_equity": 1400.0,
-    "cash": 1392.124997915032,
+    "cash": 1391.999997915032,
     "day": "2027-01-02",
     "day_start_equity": 1393.0,
     "day_realized": -0.875,
     "entries_today": 0,
     "halted_day": false,
-    "positions": {},
+    "positions": {
+      "STRKUSDT#1798884000": {
+        "signal_id": "STRKUSDT_1798883093",
+        "symbol": "STRKUSDT",
+        "side": "LONG",
+        "entry": 0.0728739,
+        "last_price": 0.07358,
+        "price_updated_at": "2027-01-02 18:17:45 CST",
+        "notional": 250.0,
+        "sl": 0.071416422,
+        "tp": 0.0739670085,
+        "risk": 5.0,
+        "tier": "mid",
+        "mode": "signal_only_熔断",
+        "offset_pct": -1.0,
+        "offset_valid": true,
+        "fill_model": "15m_touch",
+        "fee_in": 0.125,
+        "placed_at": "2027-01-02 17:44:53 CST",
+        "signal_epoch": 1798883093,
+        "opened_at": "2027-01-02 18:00:00 CST",
+        "opened_epoch": 1798884000,
+        "fill_kline_open_time": "2027-01-02 18:00:00 CST",
+        "detected_at": "2027-01-02 18:17:45 CST",
+        "fill_minus_signal_min": 15.1,
+        "entry_ctx": {
+          "universe_rank": 9,
+          "chg_1h_pct": -4.1,
+          "chg_15m_pct": -0.37,
+          "kline_1h_open_time": "2027-01-02 16:00:00 CST",
+          "kline_15m_open_time": "2027-01-02 17:15:00 CST",
+          "btc_4h_pct": -0.09,
+          "btc_trend": "NONE",
+          "btc_price": 47011.2,
+          "corr_48h": 0.476,
+          "corr_note": "顺BTC趋势或无趋势放行",
+          "atr_pct": 3.8,
+          "cost_pct": 0.45,
+          "cost_ratio": 8.45,
+          "is_extra": false,
+          "is_wild": false
+        },
+        "limit_fill": true
+      }
+    },
     "cooldowns": {},
     "equity_curve": [
       {
@@ -819,11 +867,15 @@
       {
         "ts": "2027-01-02 17:44",
         "eq": 1392.12
+      },
+      {
+        "ts": "2027-01-02 18:17",
+        "eq": 1394.42
       }
     ],
     "stats": {
-      "orders_placed": 44,
-      "orders_filled": 23,
+      "orders_placed": 45,
+      "orders_filled": 24,
       "orders_expired": 20,
       "orders_skipped_dup": 0,
       "closed_trades": 23,
@@ -836,22 +888,78 @@
     },
     "pending_orders": [
       {
-        "signal_id": "STRKUSDT_1798883093",
-        "symbol": "STRKUSDT",
-        "side": "LONG",
-        "limit": 0.0728739,
-        "signal_entry": 0.07361,
-        "offset_pct": -1.0,
+        "signal_id": "HOMEUSDT_1798885065",
+        "symbol": "HOMEUSDT",
+        "side": "SHORT",
+        "limit": 0.00922736,
+        "signal_entry": 0.009136,
+        "offset_pct": 1.0,
         "offset_valid": true,
         "notional": 250.0,
         "risk": 5.0,
         "tier": "mid",
-        "placed_at": "2027-01-02 17:44:53 CST",
-        "placed_epoch": 1798883093,
-        "expires_at": "2027-01-02 18:14:53 CST",
-        "expires_epoch": 1798884893,
+        "placed_at": "2027-01-02 18:17:45 CST",
+        "placed_epoch": 1798885065,
+        "expires_at": "2027-01-02 18:47:45 CST",
+        "expires_epoch": 1798886865,
         "fill_model": "15m_touch",
         "mode": "signal_only_熔断",
+        "entry_ctx": {
+          "universe_rank": 23,
+          "chg_1h_pct": 2.48,
+          "chg_15m_pct": 0.11,
+          "kline_1h_open_time": "2027-01-02 17:00:00 CST",
+          "kline_15m_open_time": "2027-01-02 18:00:00 CST",
+          "btc_4h_pct": 0.12,
+          "btc_trend": "NONE",
+          "btc_price": 47159.4,
+          "corr_48h": -0.251,
+          "corr_note": "顺BTC趋势或无趋势放行",
+          "atr_pct": 3.38,
+          "cost_pct": 0.45,
+          "cost_ratio": 7.52,
+          "is_extra": false,
+          "is_wild": false
+        },
+        "last_price": 0.009136
+      }
+    ]
+  },
+  "sim6_1m": {
+    "ledger_version": "v3.7-audit-1m",
+    "fill_model": "strict_1m",
+    "initial_equity": 1400.0,
+    "cash": 1364.874997915032,
+    "day": "2027-01-02",
+    "day_start_equity": 1386.0,
+    "day_realized": -21.0,
+    "entries_today": 0,
+    "halted_day": false,
+    "positions": {
+      "STRKUSDT#1798884540": {
+        "signal_id": "STRKUSDT_1798883093",
+        "symbol": "STRKUSDT",
+        "side": "LONG",
+        "entry": 0.0728739,
+        "last_price": 0.07358,
+        "price_updated_at": "2027-01-02 18:17:45 CST",
+        "notional": 250.0,
+        "sl": 0.071416422,
+        "tp": 0.0739670085,
+        "risk": 5.0,
+        "tier": "mid",
+        "mode": "signal_only_熔断",
+        "offset_pct": -1.0,
+        "offset_valid": true,
+        "fill_model": "strict_1m",
+        "fee_in": 0.125,
+        "placed_at": "2027-01-02 17:44:53 CST",
+        "signal_epoch": 1798883093,
+        "opened_at": "2027-01-02 18:09:00 CST",
+        "opened_epoch": 1798884540,
+        "fill_kline_open_time": "2027-01-02 18:09:00 CST",
+        "detected_at": "2027-01-02 18:17:45 CST",
+        "fill_minus_signal_min": 24.1,
         "entry_ctx": {
           "universe_rank": 9,
           "chg_1h_pct": -4.1,
@@ -869,21 +977,9 @@
           "is_extra": false,
           "is_wild": false
         },
-        "last_price": 0.07361
+        "limit_fill": true
       }
-    ]
-  },
-  "sim6_1m": {
-    "ledger_version": "v3.7-audit-1m",
-    "fill_model": "strict_1m",
-    "initial_equity": 1400.0,
-    "cash": 1364.999997915032,
-    "day": "2027-01-02",
-    "day_start_equity": 1386.0,
-    "day_realized": -21.0,
-    "entries_today": 0,
-    "halted_day": false,
-    "positions": {},
+    },
     "cooldowns": {},
     "equity_curve": [
       {
@@ -1085,11 +1181,15 @@
       {
         "ts": "2027-01-02 17:44",
         "eq": 1365.0
+      },
+      {
+        "ts": "2027-01-02 18:17",
+        "eq": 1367.3
       }
     ],
     "stats": {
-      "orders_placed": 44,
-      "orders_filled": 19,
+      "orders_placed": 45,
+      "orders_filled": 20,
       "orders_expired": 24,
       "orders_skipped_dup": 0,
       "closed_trades": 19,
@@ -1102,47 +1202,44 @@
     },
     "pending_orders": [
       {
-        "signal_id": "STRKUSDT_1798883093",
-        "symbol": "STRKUSDT",
-        "side": "LONG",
-        "limit": 0.0728739,
-        "signal_entry": 0.07361,
-        "offset_pct": -1.0,
+        "signal_id": "HOMEUSDT_1798885065",
+        "symbol": "HOMEUSDT",
+        "side": "SHORT",
+        "limit": 0.00922736,
+        "signal_entry": 0.009136,
+        "offset_pct": 1.0,
         "offset_valid": true,
         "notional": 250.0,
         "risk": 5.0,
         "tier": "mid",
-        "placed_at": "2027-01-02 17:44:53 CST",
-        "placed_epoch": 1798883093,
-        "expires_at": "2027-01-02 18:14:53 CST",
-        "expires_epoch": 1798884893,
+        "placed_at": "2027-01-02 18:17:45 CST",
+        "placed_epoch": 1798885065,
+        "expires_at": "2027-01-02 18:47:45 CST",
+        "expires_epoch": 1798886865,
         "fill_model": "strict_1m",
         "mode": "signal_only_熔断",
         "entry_ctx": {
-          "universe_rank": 9,
-          "chg_1h_pct": -4.1,
-          "chg_15m_pct": -0.37,
-          "kline_1h_open_time": "2027-01-02 16:00:00 CST",
-          "kline_15m_open_time": "2027-01-02 17:15:00 CST",
-          "btc_4h_pct": -0.09,
+          "universe_rank": 23,
+          "chg_1h_pct": 2.48,
+          "chg_15m_pct": 0.11,
+          "kline_1h_open_time": "2027-01-02 17:00:00 CST",
+          "kline_15m_open_time": "2027-01-02 18:00:00 CST",
+          "btc_4h_pct": 0.12,
           "btc_trend": "NONE",
-          "btc_price": 47011.2,
-          "corr_48h": 0.476,
+          "btc_price": 47159.4,
+          "corr_48h": -0.251,
           "corr_note": "顺BTC趋势或无趋势放行",
-          "atr_pct": 3.8,
+          "atr_pct": 3.38,
           "cost_pct": 0.45,
-          "cost_ratio": 8.45,
+          "cost_ratio": 7.52,
           "is_extra": false,
           "is_wild": false
         },
-        "last_price": 0.07361
+        "last_price": 0.009136
       }
     ]
   },
   "recent_events": [
-    "[2027-01-02 04:59] #6(15m主) 平仓 HOMEUSDT SHORT TP 净=$+3.50",
-    "[2027-01-02 05:03] #6(15m主) 过期跳过 STRKUSDT SHORT@0.0804",
-    "[2027-01-02 04:56] #6(1m审) 平仓 HOMEUSDT SHORT TP 净=$+3.50",
     "[2027-01-02 05:03] #6(1m审) 过期跳过 STRKUSDT SHORT@0.0804",
     "[2027-01-02 04:59] #4 平仓 ENAUSDT LONG SL 净=$-5.25",
     "[2027-01-02 05:03] #4 开仓 BTWUSDT SHORT@0.2846 -> #6 [15m主:挂LONG@0.2818, 1m审:挂LONG@0.2818] (30m有效)",
@@ -1219,7 +1316,10 @@
     "[2027-01-02 17:44] #6(15m主) 平仓 BTWUSDT SHORT SL 净=$-2.62",
     "[2027-01-02 17:17] #6(1m审) 成交 BTWUSDT SHORT@0.2511 (TP:0.2473 SL:0.2561｜时差+9.2m)",
     "[2027-01-02 17:41] #6(1m审) 平仓 BTWUSDT SHORT SL 净=$-2.62",
-    "[2027-01-02 17:44] #4 仅信号(signal_only_熔断) STRKUSDT SHORT@0.0736 -> #6 [15m主:挂LONG@0.0729, 1m审:挂LONG@0.0729] (30m有效)"
+    "[2027-01-02 17:44] #4 仅信号(signal_only_熔断) STRKUSDT SHORT@0.0736 -> #6 [15m主:挂LONG@0.0729, 1m审:挂LONG@0.0729] (30m有效)",
+    "[2027-01-02 18:00] #6(15m主) 成交 STRKUSDT LONG@0.0729 (TP:0.0740 SL:0.0714｜时差+15.1m)",
+    "[2027-01-02 18:09] #6(1m审) 成交 STRKUSDT LONG@0.0729 (TP:0.0740 SL:0.0714｜时差+24.1m)",
+    "[2027-01-02 18:17] #4 仅信号(signal_only_熔断) HOMEUSDT LONG@0.0091 -> #6 [15m主:挂SHORT@0.0092, 1m审:挂SHORT@0.0092] (30m有效)"
   ],
   "recent_reviews": [
     "[#4信号源] 进场：KOMAUSDT做多 @ 0.0139（中盘档，风险 $5.0，模式 normal），信号 1h +2.40%、15m +0.03%；BTC 4h +0.11%趋势无趋势，48h 相关 0.04；成本门 ATR 4.76% / 成本 0.45%，比率 10.57。\n持仓 441 分钟：成交后第一根 15m延续（+0.27%），最大有利 +4.18%、最大不利 -1.84%，开仓 186 分钟后首次反向超 1%；BTC 持仓期间 -0.98%，出场时趋势下降。\n结论：止盈（毛利 $+10.00，双边费 $0.250，扣双费净盈亏 $+9.75）。动量延续顺畅止盈。",
@@ -5892,6 +5992,113 @@
         "atr_pct": 3.8,
         "cost_pct": 0.45,
         "cost_ratio": 8.45,
+        "is_extra": false,
+        "is_wild": false
+      },
+      "book_15m": {
+        "fill_model": "15m_touch",
+        "fill_status": "filled",
+        "skip_reason": "",
+        "filled_at": "2027-01-02 18:00:00 CST",
+        "filled_epoch": 1798884000,
+        "fill_kline_open_time": "2027-01-02 18:00:00 CST",
+        "detected_fill_time": "2027-01-02 18:17:45 CST",
+        "fill_minus_signal_min": 15.1,
+        "expired_at": "",
+        "entry_price": 0.0728739,
+        "tp": 0.0739670085,
+        "sl": 0.071416422,
+        "exit_at": "",
+        "exit_epoch": null,
+        "exit_kline_open_time": "",
+        "exit_price": null,
+        "exit_reason": "",
+        "is_closed": false,
+        "fee_in": 0.125,
+        "fee_out": null,
+        "gross_pnl": null,
+        "pnl_after_exit_fee": null,
+        "net_pnl_after_all_fees": null,
+        "hold_min": null,
+        "mfe_pct": null,
+        "mae_pct": null
+      },
+      "book_1m": {
+        "fill_model": "strict_1m",
+        "fill_status": "filled",
+        "skip_reason": "",
+        "filled_at": "2027-01-02 18:09:00 CST",
+        "filled_epoch": 1798884540,
+        "fill_kline_open_time": "2027-01-02 18:09:00 CST",
+        "detected_fill_time": "2027-01-02 18:17:45 CST",
+        "fill_minus_signal_min": 24.1,
+        "expired_at": "",
+        "entry_price": 0.0728739,
+        "tp": 0.0739670085,
+        "sl": 0.071416422,
+        "exit_at": "",
+        "exit_epoch": null,
+        "exit_kline_open_time": "",
+        "exit_price": null,
+        "exit_reason": "",
+        "is_closed": false,
+        "fee_in": 0.125,
+        "fee_out": null,
+        "gross_pnl": null,
+        "pnl_after_exit_fee": null,
+        "net_pnl_after_all_fees": null,
+        "hold_min": null,
+        "mfe_pct": null,
+        "mae_pct": null
+      }
+    },
+    {
+      "signal_id": "HOMEUSDT_1798885065",
+      "signal_time": "2027-01-02 18:17:45 CST",
+      "signal_epoch": 1798885065,
+      "symbol": "HOMEUSDT",
+      "universe_rank": 23,
+      "sim4_side": "LONG",
+      "sim4_entry": 0.009136,
+      "sim4_opened": false,
+      "sim6_side": "SHORT",
+      "sim6_limit": 0.00922736,
+      "offset_pct": 1.0,
+      "offset_valid": true,
+      "placed_at": "2027-01-02 18:17:45 CST",
+      "expires_at": "2027-01-02 18:47:45 CST",
+      "expires_epoch": 1798886865,
+      "notional": 250.0,
+      "risk": 5.0,
+      "tier": "mid",
+      "is_extra": false,
+      "is_wild": false,
+      "chg_1h_pct": 2.48,
+      "chg_15m_pct": 0.11,
+      "kline_1h_open_time": "2027-01-02 17:00:00 CST",
+      "kline_15m_open_time": "2027-01-02 18:00:00 CST",
+      "btc_4h_pct": 0.12,
+      "btc_trend": "NONE",
+      "corr_48h": -0.251,
+      "corr_note": "顺BTC趋势或无趋势放行",
+      "cost_ratio": 7.52,
+      "atr_pct": 3.38,
+      "cost_pct": 0.45,
+      "mode": "signal_only_熔断",
+      "entry_ctx": {
+        "universe_rank": 23,
+        "chg_1h_pct": 2.48,
+        "chg_15m_pct": 0.11,
+        "kline_1h_open_time": "2027-01-02 17:00:00 CST",
+        "kline_15m_open_time": "2027-01-02 18:00:00 CST",
+        "btc_4h_pct": 0.12,
+        "btc_trend": "NONE",
+        "btc_price": 47159.4,
+        "corr_48h": -0.251,
+        "corr_note": "顺BTC趋势或无趋势放行",
+        "atr_pct": 3.38,
+        "cost_pct": 0.45,
+        "cost_ratio": 7.52,
         "is_extra": false,
         "is_wild": false
       },
