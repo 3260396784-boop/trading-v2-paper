@@ -1,8 +1,30 @@
 {
-  "updated_at": "2027-01-02 19:26:55 CST",
-  "updated_epoch": 1798889215,
+  "updated_at": "2027-01-02 19:31:31 CST",
+  "updated_epoch": 1798889491,
   "earnings_updated_epoch": 1798889215,
   "lives": [
+    {
+      "id": 3224897,
+      "ts": 1798889324,
+      "time_cst": "01-02 19:28",
+      "date_cst": "2027-01-02",
+      "title": "美国驻卡塔尔大使馆遭无人机袭击",
+      "text": "多哈消息：卡塔尔内政部2日说，美国驻卡塔尔大使馆遭无人机袭击，造成财产损失，未造成人员受伤。（新华社）",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224897"
+    },
+    {
+      "id": 3224896,
+      "ts": 1798889226,
+      "time_cst": "01-02 19:27",
+      "date_cst": "2027-01-02",
+      "title": "伊朗方面消息称再击落一架以方无人机",
+      "text": "据伊朗方面1月2日消息，伊朗伊斯兰革命卫队当天再次击落一架以色列“赫尔墨斯-450”无人机。此外，伊朗胡齐斯坦省港口城市阿巴丹的一座炼油厂遭到袭击。（央视新闻）",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224896"
+    },
     {
       "id": 3224895,
       "ts": 1798889209,
@@ -530,28 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3224847"
-    },
-    {
-      "id": 3224846,
-      "ts": 1798876095,
-      "time_cst": "01-02 15:48",
-      "date_cst": "2027-01-02",
-      "title": "元旦假期首日我国交通出行人数超2亿人次",
-      "text": "交通运输部发布数据显示，2027年1月1日，全社会跨区域人员流动量20508.3万人次。（新华社）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224846"
-    },
-    {
-      "id": 3224845,
-      "ts": 1798875767,
-      "time_cst": "01-02 15:42",
-      "date_cst": "2027-01-02",
-      "title": "以军称对伊朗导弹发射场和防空系统等进行精确打击",
-      "text": "以色列国防军2日在社交媒体上说，过去几个小时里，数十架以军战机分多次、使用多种弹药，对伊朗的导弹发射场、防空系统以及在发射场活动的人员进行了精确打击。伊朗一直在努力恢复其弹道导弹阵列，以色列国防军将继续加强对伊朗导弹阵列和防空系统的打击。 (新华社)",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224845"
     }
   ],
   "macro_events": [
