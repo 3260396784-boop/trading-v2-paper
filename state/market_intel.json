@@ -1,8 +1,30 @@
 {
-  "updated_at": "2027-01-02 17:37:09 CST",
-  "updated_epoch": 1798882629,
+  "updated_at": "2027-01-02 17:44:57 CST",
+  "updated_epoch": 1798883097,
   "earnings_updated_epoch": 1798877762,
   "lives": [
+    {
+      "id": 3224877,
+      "ts": 1798882769,
+      "time_cst": "01-02 17:39",
+      "date_cst": "2027-01-02",
+      "title": "",
+      "text": "埃及航空暂停飞往安曼、贝鲁特、科威特、埃尔比勒、巴格达和大马士革的航班。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224877"
+    },
+    {
+      "id": 3224876,
+      "ts": 1798882721,
+      "time_cst": "01-02 17:38",
+      "date_cst": "2027-01-02",
+      "title": "",
+      "text": "韩国财政部：若金融市场波动大幅加剧，将迅速采取一切必要措施。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224876"
+    },
     {
       "id": 3224875,
       "ts": 1798881746,
@@ -530,28 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3224827"
-    },
-    {
-      "id": 3224826,
-      "ts": 1798870210,
-      "time_cst": "01-02 14:10",
-      "date_cst": "2027-01-02",
-      "title": "我国最大新型组件盐光互补项目在天津投产",
-      "text": "从国家能源集团获悉，今天（2日），我国最大新型组件盐光互补项目在天津正式投产。据了解，此次投产的100万千瓦盐光互补光伏项目位于天津长芦盐场，共使用超206万块N型双面双玻光伏板，是国内最大全面采用新型组件的盐渔光储一体化项目。创新采用“水上发电、水面制卤、水下养殖、光储一体”立体开发模式，在不改变盐田土地属性、不打乱盐业、渔业原有生产节奏的前提下，实现清洁能源开发、传统盐业生产、特色水产养殖协同发展。（央视新闻）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224826"
-    },
-    {
-      "id": 3224825,
-      "ts": 1798869928,
-      "time_cst": "01-02 14:05",
-      "date_cst": "2027-01-02",
-      "title": "美媒称特朗普视重启伊朗战事为“最后一击”",
-      "text": "据美国有线电视新闻网2日报道，该台分析人士过去数周与美国总统特朗普进行交流后认为，特朗普视重启伊朗战事为“最后一击”，之后特朗普将宣布胜利并撤军回国。（新华社）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224825"
     }
   ],
   "macro_events": [
