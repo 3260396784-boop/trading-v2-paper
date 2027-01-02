@@ -1,8 +1,41 @@
 {
-  "updated_at": "2027-01-02 12:46:21 CST",
-  "updated_epoch": 1798865181,
-  "earnings_updated_epoch": 1798854859,
+  "updated_at": "2027-01-02 12:58:10 CST",
+  "updated_epoch": 1798865890,
+  "earnings_updated_epoch": 1798865890,
   "lives": [
+    {
+      "id": 3224811,
+      "ts": 1798865771,
+      "time_cst": "01-02 12:56",
+      "date_cst": "2027-01-02",
+      "title": "美以袭击造成伊朗胡齐斯坦省1死5伤",
+      "text": "伊朗媒体2日援引伊朗西南部胡齐斯坦省安全与执法部门副主管的话报道，美国和以色列对该省发动的袭击已造成1人死亡、5人受伤。（新华社）",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224811"
+    },
+    {
+      "id": 3224810,
+      "ts": 1798865709,
+      "time_cst": "01-02 12:55",
+      "date_cst": "2027-01-02",
+      "title": "",
+      "text": "据伊朗迈赫尔通讯社：伊朗最高国家安全委员会秘书致伊朗民众的视频讲话将于几分钟后发布。",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224810"
+    },
+    {
+      "id": 3224809,
+      "ts": 1798865652,
+      "time_cst": "01-02 12:54",
+      "date_cst": "2027-01-02",
+      "title": "美据报准备再袭古巴",
+      "text": "据美国《华尔街日报》报道，美国已为对古巴进行新的打击做好准备，美军已开始部署攻击性武器。 (CCTV国际时讯)",
+      "score": 1,
+      "important": false,
+      "uri": "https://wallstreetcn.com/livenews/3224809"
+    },
     {
       "id": 3224808,
       "ts": 1798865013,
@@ -519,39 +552,6 @@
       "score": 1,
       "important": false,
       "uri": "https://wallstreetcn.com/livenews/3224761"
-    },
-    {
-      "id": 3224760,
-      "ts": 1798854954,
-      "time_cst": "01-02 09:55",
-      "date_cst": "2027-01-02",
-      "title": "伊朗敦促地区邻国切勿向美以提供任何形式的协助",
-      "text": "伊朗外交部1月2日发表声明，敦促地区邻国切勿向美以提供任何形式的协助，并阻止美以利用它们的领土或设施对伊朗采取敌对行动。（新华社）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224760"
-    },
-    {
-      "id": 3224759,
-      "ts": 1798854925,
-      "time_cst": "01-02 09:55",
-      "date_cst": "2027-01-02",
-      "title": "沙特称拦截5枚伊朗弹道导弹",
-      "text": "沙特阿拉伯国防部2日凌晨说，沙特拦截并摧毁5枚伊朗射向沙特海尔季市的弹道导弹。（新华社）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224759"
-    },
-    {
-      "id": 3224758,
-      "ts": 1798854623,
-      "time_cst": "01-02 09:50",
-      "date_cst": "2027-01-02",
-      "title": "",
-      "text": "当地时间1月2日凌晨，阿联酋防空系统再次监测到针对该国的导弹威胁。（央视新闻）",
-      "score": 1,
-      "important": false,
-      "uri": "https://wallstreetcn.com/livenews/3224758"
     }
   ],
   "macro_events": [
